@@ -485,7 +485,7 @@ service_body = f"""
         <label class="field"><span>Full name</span>
           <input name="name" required maxlength="200" autocomplete="name" /></label>
         <label class="field"><span>Phone number (with country code)</span>
-          <input name="phone" type="tel" required maxlength="40" autocomplete="tel" placeholder="+961 70 123 456" /></label>
+          <input name="phone" type="tel" required maxlength="40" autocomplete="tel" placeholder="70 123 456" /></label>
         <label class="field"><span>Email</span>
           <input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
       </div>
@@ -549,7 +549,7 @@ voucher_body = f"""
           <label class="field"><span>Recipient's email</span>
             <input name="recipient_email" type="email" maxlength="200" autocomplete="off" /></label>
           <label class="field"><span>Recipient's WhatsApp (with country code)</span>
-            <input name="recipient_phone" type="tel" maxlength="40" autocomplete="off" placeholder="+961 70 123 456" /></label>
+            <input name="recipient_phone" type="tel" maxlength="40" autocomplete="off" placeholder="70 123 456" /></label>
         </div>
         <p class="field-note">Give at least one: we send the voucher there. We email it when you give an email address, otherwise we send it on WhatsApp. Only the named recipient can use the voucher, and we check it at checkout.</p>
       </fieldset>
@@ -567,7 +567,7 @@ voucher_body = f"""
           <label class="field"><span>Full name</span>
             <input name="name" required maxlength="200" autocomplete="name" /></label>
           <label class="field"><span>Phone number (with country code)</span>
-            <input name="phone" type="tel" required maxlength="40" autocomplete="tel" placeholder="+961 70 123 456" /></label>
+            <input name="phone" type="tel" required maxlength="40" autocomplete="tel" placeholder="70 123 456" /></label>
           <label class="field"><span>Email</span>
             <input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
         </div>
@@ -688,8 +688,12 @@ PAGES = [
 ]
 
 sitemap = open("sitemap.xml", encoding="utf-8").read()
+# Pages with a phone box get the country-code picker (js/phone.js), which fills in the code, so the box only asks for the number.
+PHONE_PAGES = {"return-repair.html", "gift-voucher.html"}
+PHONE_JS = '<script src="js/phone.js"></script>\n<script src="js/store-config.js"></script>'
 for fname, title, desc, top, body in PAGES:
-    open(fname, "w", encoding="utf-8").write(head(fname, title, desc) + top + body + FOOTER)
+    footer = FOOTER.replace('<script src="js/store-config.js"></script>', PHONE_JS) if fname in PHONE_PAGES else FOOTER
+    open(fname, "w", encoding="utf-8").write(head(fname, title, desc) + top + body + footer)
     loc = f"<url><loc>{BASE}{fname.removesuffix('.html')}</loc></url>"
     if loc not in sitemap:
         sitemap = sitemap.replace("</urlset>", f"  {loc}\n</urlset>")
