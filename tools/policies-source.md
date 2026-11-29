@@ -28,7 +28,7 @@ Please check your contact details, delivery address, size and order details. Tel
 
 ## Payment
 
-Website orders for pieces in stock are paid in cash to the courier on delivery, together with the courier's delivery fee. Gift-voucher credit is applied first.
+Website orders for pieces in stock are paid either in cash to the courier on delivery, together with the courier's delivery fee, or online by Whish payment link before dispatch (by debit or credit card), in which case only the delivery fee is paid in cash to the courier. We send the order once the payment link is paid. Gift-voucher credit is applied first.
 
 Pieces made to order (rose or white gold, or a piece that is out of stock) are paid in full by Whish before production starts. After you order, we send you a Whish payment link. Production starts once the payment clears. We do not take card payments, and we will never ask for card numbers or security codes. Custom pieces are also paid in full by Whish before production, as set out in our Custom orders policy.
 

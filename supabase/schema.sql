@@ -715,8 +715,9 @@ begin
   if coalesce(p->>'fulfilment', 'delivery') <> 'delivery' then
     raise exception 'Collection is no longer available. We deliver within Lebanon by courier.' using errcode = 'P0001';
   end if;
-  if coalesce(p->>'payment_method', 'cash') <> 'cash' then
-    raise exception 'Website orders are paid in cash.' using errcode = 'P0001';
+  -- In-stock pieces: cash on delivery, or a Whish payment link before dispatch ('whish', chosen at checkout).
+  if coalesce(p->>'payment_method', 'cash') not in ('cash', 'whish') then
+    raise exception 'Please choose cash on delivery or a Whish payment link.' using errcode = 'P0001';
   end if;
   foreach v_field in array (case when v_collect then array['customer_name','email','phone']
                                  else array['customer_name','email','phone','governorate','city','street'] end) loop
@@ -758,7 +759,7 @@ begin
           nullif(trim(p->>'building'), ''), nullif(trim(p->>'floor'), ''), nullif(trim(p->>'notes'), ''),
           0, v_area.delivery_fee, 0, true,
           -- Cash orders are paid on delivery or collection, so they go straight to preparation.
-          'cash', 'received', now(), nullif(p->>'submission_id', ''),
+          case when p->>'payment_method' = 'whish' then 'whish' else 'cash' end, 'received', now(), nullif(p->>'submission_id', ''),
           coalesce((p->>'is_gift')::boolean, false),
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_name'), 200), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_phone'), 40), '') end,
@@ -1666,6 +1667,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   update public.orders o set status = 'ready'
    where o.reference = p_reference and o.status = 'received' and o.fulfilment = 'delivery' and o.channel = 'Website'
+     and o.payment_method = 'cash'  -- paid online: booked once the owner sets it to ready after payment
      and exists (select 1 from public.order_items i where i.order_id = o.id)
      and not exists (select 1 from public.order_items i where i.order_id = o.id and i.made_to_order);
   return found;

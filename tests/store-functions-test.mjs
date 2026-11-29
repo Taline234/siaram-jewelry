@@ -14,6 +14,7 @@ const { default: checkVoucher } = await import('../supabase/functions/_shared/ha
 const { default: deleteAccount } = await import('../supabase/functions/_shared/handlers/delete-account.mjs');
 const { default: inactiveAccounts } = await import('../supabase/functions/_shared/handlers/inactive-accounts.mjs');
 const { default: exportSales } = await import('../supabase/functions/_shared/handlers/export-sales.mjs');
+const { collectionAmount } = await import('../supabase/functions/_shared/wakilni.mjs');
 const { default: orderStatus } = await import('../supabase/functions/_shared/handlers/order-status.mjs');
 const { default: courierBook } = await import('../supabase/functions/_shared/handlers/courier-book.mjs');
 const { default: courierSync } = await import('../supabase/functions/_shared/handlers/courier-sync.mjs');
@@ -128,6 +129,27 @@ test('an order with a made-to-order piece waits for you to set it ready', async 
   }));
   assert.ok(!calls.some((c) => c.url.endsWith('/rpc/auto_ready_order')));
   assert.match(emails()[1].html, /set the order to <strong>ready<\/strong> to book Wakilni/);
+});
+
+test('pay online: the order waits for the Whish payment, and the driver collects only the delivery fee', async () => {
+  const online = { ...savedOrder, items: [savedOrder.items[0]], total: 120, subtotal: 120, payment_method: 'whish', delivery_fee: 5, fulfilment: 'delivery' };
+  handlers['/rest/v1/rpc/place_order'] = () => [200, online];
+  await placeOrder(request('/api/place-order', {
+    customer_name: 'Rana', email: 'rana@example.com', phone: '70', governorate: 'Beirut', city: 'A', street: 'S',
+    age_confirmed: true, payment_method: 'whish', items: [{ slug: 'v-bird-necklace', quantity: 1 }],
+  }));
+  assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.payment_method, 'whish', 'the choice is passed on');
+  assert.ok(!calls.some((c) => c.url.endsWith('/rpc/auto_ready_order')), 'not booked before it is paid');
+  const [customer, shop] = emails();
+  assert.match(customer.html, /Whish payment link for <strong>\$120\.00<\/strong>/);
+  assert.match(customer.html, /You will pay <strong>\$5\.00<\/strong>\s+in cash to the driver when your order arrives for delivery/);
+  assert.match(shop.html, /<strong>Pay online:<\/strong> send the customer a Whish\s+payment link for \$120\.00/);
+  assert.match(shop.html, /Once the Whish payment arrives, set the order to <strong>ready<\/strong>/);
+  assert.equal(collectionAmount(online), 5, 'the driver collects only the delivery fee');
+  calls.length = 0;
+  await placeOrder(request('/api/place-order', { customer_name: 'Rana', email: 'rana@example.com', phone: '70', governorate: 'Beirut',
+    city: 'A', street: 'S', age_confirmed: true, payment_method: 'bitcoin', items: [{ slug: 'v-bird-necklace', quantity: 1 }] }));
+  assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.payment_method, 'cash', 'anything else is cash on delivery');
 });
 
 test('cash on delivery order tells the customer to pay the driver', async () => {
@@ -425,7 +447,7 @@ test('a ready order is booked with Wakilni as cash on delivery, and you get the 
   assert.equal(d.receiver_floor, 3);
   assert.equal(d.currency, 1);
   assert.equal(d.cash_collection_type_id, 52);
-  assert.equal(d.collection_amount, 210, 'the jewellery total plus the $5 delivery fee');
+  assert.equal(d.collection_amount, 125, 'the in-stock jewellery ($120) plus the $5 delivery fee; the made-to-order piece is paid by Whish');
   assert.deepEqual(d.packages[0], { quantity: 1, type_id: 59, name: 'Jewellery', sku: 'NK-07, RG-01' });
   assert.ok(calls.some((c) => c.url.endsWith('/end_bulk/77')), 'the pickup is closed so Wakilni receives it');
   const saved = calls.find((c) => c.url.endsWith('/record_courier_booking')).body;
@@ -433,7 +455,7 @@ test('a ready order is booked with Wakilni as cash on delivery, and you get the 
   const [mail] = emails();
   assert.equal(mail.to[0], 'shop@siaram.test');
   assert.match(mail.subject, /Wakilni booked for S017/);
-  assert.match(mail.html, /\$210\.00<\/strong> in cash on delivery/);
+  assert.match(mail.html, /\$125\.00<\/strong> in cash on delivery/);
   assert.equal(mail.attachments[0].filename, 'wakilni-label-S017.png');
 });
 

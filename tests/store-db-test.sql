@@ -128,10 +128,15 @@ select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{
 select pg_temp.check((select r->>'payment_method' = 'cash' and r->>'status' = 'received'
     from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]'))) t(r)),
   'website orders are cash and start as received, waiting for us to confirm them');
+-- (rolled back afterwards, so the order numbers below stay as they were)
+begin;
+select pg_temp.check((select r->>'payment_method' = 'whish' and r->>'status' = 'received'
+    from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"payment_method":"whish"}'))) t(r)),
+  'a customer can choose to pay online by Whish payment link');
+rollback;
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-  '{"payment_method":"whish"}'))$$, 'paid in cash');
-select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-  '{"payment_method":"card"}'))$$, 'paid in cash');
+  '{"payment_method":"card"}'))$$, 'cash on delivery or a Whish payment link');
 
 -- A repeated submission returns the first order instead of creating a second one.
 create temp table dup as select count(*) as n from orders;
@@ -550,6 +555,9 @@ update orders set status = 'received' where reference = 'S018';
 update order_items set made_to_order = true where order_id = (select id from orders where reference = 'S018');
 select pg_temp.check(not auto_ready_order('S018'), 'an order with a made-to-order piece is not booked automatically');
 update order_items set made_to_order = false where order_id = (select id from orders where reference = 'S018');
+update orders set payment_method = 'whish' where reference = 'S018';
+select pg_temp.check(not auto_ready_order('S018'), 'an order to be paid online waits for the payment, not booked automatically');
+update orders set payment_method = 'cash' where reference = 'S018';
 select pg_temp.check(auto_ready_order('S018') and not auto_ready_order('S018'), 'an all-in-stock order is set ready once');
 select pg_temp.check((select status = 'ready' from orders where reference = 'S018'), 'the order is ready for the courier');
 update orders set courier_order_id = 5, status = 'cancelled' where reference = 'S018';

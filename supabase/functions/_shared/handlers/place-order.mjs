@@ -20,7 +20,8 @@ export default async (req) => {
     for (const field of FIELDS) order[field] = String(body[field] ?? '').slice(0, 300);
     order.is_gift = body.is_gift === true || body.is_gift === '1' || body.is_gift === 'on';
     order.fulfilment = 'delivery'; // website orders are delivered by courier; collection is not offered
-    order.payment_method = 'cash'; // website orders are cash only
+    // In-stock pieces: cash on delivery, or a Whish payment link (pay online by card) chosen at checkout.
+    order.payment_method = body.payment_method === 'whish' ? 'whish' : 'cash';
     order.items = (Array.isArray(body.items) ? body.items : []).slice(0, 20).map((i) => ({
       slug: String(i?.slug ?? '').slice(0, 80),
       quantity: Number.parseInt(i?.quantity, 10) || 0,
@@ -40,8 +41,9 @@ export default async (req) => {
 
     const notify = env('ORDER_NOTIFY_EMAIL');
     const pay = paymentSplit(saved);
+    // Everything in stock and nothing to pay online first: book the courier straight away.
     const autoShip = saved.fulfilment !== 'collection' && (saved.items || []).length > 0
-      && (saved.items || []).every((i) => !i.made_to_order);
+      && (saved.items || []).every((i) => !i.made_to_order) && !pay.online;
     const howPaid = [pay.cash && `$${pay.cash.toFixed(2)} cash`, pay.whish && `$${pay.whish.toFixed(2)} Whish`].filter(Boolean).join(' + ')
       || 'gift voucher';
     // The receipt and the care and warranty card, from the owner's Canva template. If they cannot be
@@ -75,11 +77,14 @@ export default async (req) => {
         html: emailLayout(`New order ${saved.reference}`,
           `${saved.is_gift ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Gift order:</strong> deliver to
             ${escapeHtml(saved.gift_recipient_name || '')}${saved.gift_recipient_phone ? ` (${escapeHtml(saved.gift_recipient_phone)})` : ''},
-            leave every price out of the parcel${saved.gift_message ? ' and add the message card' : ''}.</p>` : ''}${pay.whish ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Made to order:</strong> send the customer a Whish
-            payment link for $${pay.whish.toFixed(2)}, and order production once it is paid.</p>` : ''}
+            leave every price out of the parcel${saved.gift_message ? ' and add the message card' : ''}.</p>` : ''}${pay.online ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pay online:</strong> send the customer a Whish
+            payment link for $${pay.online.toFixed(2)} (their in-stock pieces). Once it is paid, set the order to <strong>ready</strong>
+            to book Wakilni; the driver then collects only the delivery fee.</p>` : ''}${pay.made ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Made to order:</strong> send the customer a Whish
+            payment link for $${pay.made.toFixed(2)}, and order production once it is paid.</p>` : ''}
            <p style="font-size:15px;line-height:1.6">Payment: ${howPaid}${pay.cash ? ' (cash on delivery)' : ''}.
             ${autoShip ? 'Everything is in stock, so it is being booked with Wakilni now: you will get the label in a minute. Pack it for pickup.'
-              : 'Status: received. When the made-to-order pieces are finished and packed, set the order to <strong>ready</strong> to book Wakilni.'}
+              : pay.made ? 'Status: received. When the made-to-order pieces are finished and packed, set the order to <strong>ready</strong> to book Wakilni.'
+              : 'Status: received. Once the Whish payment arrives, set the order to <strong>ready</strong> to book Wakilni.'}
             ${user ? '(Placed from a customer account.)' : '(Guest order.)'}</p>
            ${orderSummaryHtml(saved, { sku: true })}${financeRowsHtml(saved)}`),
         attachments: [receiptFile].filter(Boolean),
