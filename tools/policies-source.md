@@ -80,9 +80,9 @@ Approval covers the design, spelling and lettering, size, metal colour, stones, 
 
 ## Payment
 
-Custom pieces are paid in full before production. After approval, we send a Whish payment link for the full price of the piece. Please pay it within 48 hours of approving the design and quote. After 48 hours, the quote may change with the price of gold. Once the payment clears, we submit the order for production and email you to confirm it is in production. The payment is refundable before submission. After submission it is non-refundable if you cancel. We disclose this before payment.
+Custom pieces are paid in two parts: 50% before production and the remaining 50% before shipping. After approval, we send a Whish payment link for the first 50% of the price of the piece. Please pay it within 48 hours of approving the design and quote. After 48 hours, the quote may change with the price of gold. Once the payment clears, we submit the order for production and email you to confirm it is in production. The first payment is refundable before submission. After submission it is non-refundable if you cancel. We disclose this before payment.
 
-When the piece is ready, we ship it; there is nothing more to pay for the piece. Any delivery fee is separate, disclosed in advance and paid to the courier in cash on delivery.
+When the piece is ready, we send a Whish payment link for the remaining 50%, and we ship the piece once that payment clears. Any delivery fee is separate, disclosed in advance and paid to the courier in cash on delivery.
 
 If, after taking payment, Siaram cannot supply the agreed piece and you do not accept an alternative, we will refund the payments for that piece. This is different from a customer deciding to cancel a producible, approved piece after production submission.
 
