@@ -4,7 +4,7 @@
 //   WAKILNI_KEY       the key
 //   WAKILNI_SECRET    the secret
 //   WAKILNI_API_URL   optional; https://api-dev.wakilni.com for Wakilni's test system (default https://api.wakilni.com)
-import { env } from './store.mjs';
+import { cashOnDelivery, env } from './store.mjs';
 
 export const wakilniConfigured = () => Boolean(env('WAKILNI_KEY') && env('WAKILNI_SECRET'));
 const base = () => (env('WAKILNI_API_URL') || 'https://api.wakilni.com').replace(/\/+$/, '');
@@ -47,9 +47,9 @@ function splitName(full) {
   return { first: words[0] || 'Customer', last: words.slice(1).join(' ') || '-' };
 }
 
-// What the driver collects: the jewellery still to pay plus the delivery fee (the customer pays both in cash).
-export const collectionAmount = (order) =>
-  Math.round((Number(order.total || 0) + Number(order.delivery_fee || 0)) * 100) / 100;
+// What the driver collects: the in-stock jewellery still to pay in cash plus the delivery fee. Pieces paid by Whish
+// (made to order, or in-stock pieces the customer chose to pay online) are not collected again.
+export const collectionAmount = (order) => Math.round(cashOnDelivery(order) * 100) / 100;
 
 // The add_delivery body for one order (order = courier_booking_details from the database).
 export function deliveryBody(order) {

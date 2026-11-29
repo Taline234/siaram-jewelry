@@ -2707,3 +2707,6 @@ main:focus { outline: none; }
 /* Record a Sale: full price and discount beside the total */
 .sale-before { color: var(--green-mid); font-size: 0.9em; }
 .sale-before s { opacity: 0.8; }
+
+/* Checkout: the cash / pay-online choice is hidden when no in-stock piece is left to pay */
+.pay-choice[hidden] { display: none !important; }

@@ -340,6 +340,7 @@ step('expired gift voucher is refused at checkout');
 await page.fill('[name=voucher_code]', 'siaram-good-0001');
 await page.click('.voucher-apply');
 await page.waitForFunction(() => /Voucher applied/.test(document.querySelector('.voucher-msg').textContent));
+assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash / online choice when no in-stock piece is left to pay');
 assert.match(await page.locator('.summary-lines').textContent(), /To pay by Whish before production\s*\$70\.00/,
   'the rose gold piece is made to order, so it is paid by Whish');
 assert.match(await page.locator('.summary-lines').textContent(), /Delivery\s*\$5\.00\s*Total to pay in cash on delivery\s*\$5\.00/,
@@ -474,6 +475,13 @@ assert.equal(await page.locator('[name=age_confirmed]').count(), 0);
 await page.check('[name=preferred_contact][value=WhatsApp]');
 assert.equal(await page.locator('.address-fields').isVisible(), true, 'the address is always asked for');
 assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/, 'the $85 piece plus $5 delivery');
+// Paying online: the in-stock piece goes on a Whish payment link and the driver collects only the delivery fee.
+await page.check('[name=payment_method][value=whish]', { force: true });
+assert.match(await page.locator('.summary-lines').textContent(), /Total to pay in cash on delivery\s*\$5\.00\s*To pay by Whish payment link\s*\$85\.00/,
+  '"Pay online by card" moves the piece to a Whish payment link');
+assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before dispatch: \$85\.00/);
+await page.check('[name=payment_method][value=cash]', { force: true });
+assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/, 'and back to cash on delivery');
 await page.check('[name=accept_terms]');
 await page.click('button[type=submit]');
 await page.waitForSelector('.order-done');

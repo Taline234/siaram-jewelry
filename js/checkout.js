@@ -1,4 +1,4 @@
-// Checkout page: guest, sign-in or new-account checkout, Lebanon-only delivery, gift vouchers, cash payment.
+// Checkout page: guest, sign-in or new-account checkout, Lebanon-only delivery, gift vouchers, cash on delivery or a Whish payment link.
 import {
   apiUrl, availabilityHtml, escapeHtml, getCart, getClient, getSession, inStock, lineKey, loadProducts, loadStock, money,
   optionsLabel, purchasable, setCart, storeEnabled,
@@ -20,14 +20,16 @@ function totals() {
   const discount = state.voucher ? Math.min(state.voucher.balance, subtotal) : 0;
   const made = cart.filter((i) => !inStock(state.stock, i))
     .reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
-  return { cart, subtotal, fee, discount, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made) };
+  const online = root.querySelector('[name=payment_method]:checked')?.value === 'whish';
+  return { cart, subtotal, fee, discount, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
 }
 
-// Made-to-order pieces are paid by Whish before production; the rest in cash on delivery.
-// Voucher credit goes to the in-stock pieces first.
-function split(total, madeToOrder) {
-  const cash = Math.max(total - madeToOrder, 0);
-  return { cash, whish: total - cash };
+// Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash on delivery, or, when the
+// customer chooses to pay online, by Whish payment link before dispatch. Voucher credit goes to the in-stock pieces first.
+function split(total, madeToOrder, online) {
+  const inStock = Math.max(total - madeToOrder, 0);
+  return { inStock, cash: online ? 0 : inStock, online: online ? inStock : 0, made: total - inStock,
+           whish: total - (online ? 0 : inStock) };
 }
 
 // How this basket is paid: in-stock pieces in cash on delivery, made-to-order pieces in full by Whish payment link
@@ -35,18 +37,26 @@ function split(total, madeToOrder) {
 function renderPayment(t, feeKnown, toDriver) {
   const box = root.querySelector('.pay-details');
   if (!box) return;
+  // The choice is only about the in-stock pieces: it goes when there are none left to pay (all made to order, or a voucher).
+  const choice = root.querySelector('.pay-choice');
+  if (choice) choice.hidden = !t.inStock;
   const fee = !t.areaChosen ? 'the delivery fee' : feeKnown ? `${money(t.fee)} delivery` : 'the delivery fee (confirmed before dispatch)';
   const parts = [];
-  if (t.whish) {
-    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before production: ${money(t.whish)}</strong><br /><span>For the
+  if (t.online) {
+    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before dispatch: ${money(t.online)}</strong><br /><span>For your
+      in-stock pieces. We send you the link after you order; you can pay it by debit or credit card, without a Whish account.
+      We send your order once it is paid.</span></span></p>`);
+  }
+  if (t.made) {
+    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before production: ${money(t.made)}</strong><br /><span>For the
       pieces made to order (rose or white gold, or out of stock). We send you the link after you order and start making them
       once it is paid. Made-to-order pieces cannot be cancelled once ordered and are final sale.</span></span></p>`);
   }
   const jewelleryCash = t.cash ? `${money(t.cash)} for your in-stock jewellery and ` : '';
-  parts.push(`<p class="pay-option"><span><strong>Cash on delivery: ${feeKnown ? money(toDriver) : `${money(toDriver)} plus delivery`}</strong><br /><span>Paid
+  parts.push(`<p class="pay-option"><span><strong>Cash to the driver: ${feeKnown ? money(toDriver) : `${money(toDriver)} plus delivery`}</strong><br /><span>Paid
     to the driver when your order arrives: ${jewelleryCash}${fee}.${t.whish
-      ? ' Pieces already paid by Whish are not paid again.' : ''}</span></span></p>`);
-  if (t.whish && t.cash) parts.push('<p class="field-note">Your order is delivered together, once the made-to-order pieces are ready.</p>');
+      ? ' Pieces paid by Whish are not paid again.' : ''}</span></span></p>`);
+  if (t.made && t.inStock) parts.push('<p class="field-note">Your order is delivered together, once the made-to-order pieces are ready.</p>');
   if (t.discount) parts.push(`<p class="field-note">Your gift voucher takes ${money(t.discount)} off your jewellery (in-stock pieces first). It does not cover delivery.</p>`);
   box.innerHTML = parts.join('');
 }
@@ -66,7 +76,7 @@ function renderSummary() {
     ${t.discount ? `<div class="summary-row"><span>Gift voucher</span><span>&minus;${money(t.discount)}</span></div>` : ''}
     <div class="summary-row"><span>Delivery</span><span>${delivery}</span></div>
     ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>Total to pay in cash on delivery${feeKnown ? '' : ' (plus delivery)'}</span><span>${money(toDriver)}</span></div>` : ''}
-    ${t.whish ? `<div class="summary-row summary-total"><span>To pay by Whish before production</span><span>${money(t.whish)}</span></div>` : ''}
+    ${t.whish ? `<div class="summary-row summary-total"><span>${t.made ? 'To pay by Whish before production' : 'To pay by Whish payment link'}</span><span>${money(t.whish)}</span></div>` : ''}
     <p class="summary-note">You pay the driver in cash when your order arrives${feeKnown ? ', delivery included' : ''}.</p>`;
   renderPayment(t, feeKnown, toDriver);
 }
@@ -163,9 +173,16 @@ function renderForm(profile) {
       </fieldset>
 
       <fieldset><legend>Payment</legend>
-        <input type="hidden" name="payment_method" value="cash" />
+        <div class="pay-choice fulfilment-options" role="radiogroup" aria-label="How would you like to pay for your in-stock pieces?">
+          <label class="pay-option"><input type="radio" name="payment_method" value="cash" checked />
+            <span><strong>Cash on delivery</strong><br /><span>Pay the driver in cash when your order arrives.</span></span></label>
+          <label class="pay-option"><input type="radio" name="payment_method" value="whish" />
+            <span><strong>Pay online by card (Whish payment link)</strong><br /><span>We send you a Whish payment link; pay it by
+              debit or credit card, no Whish account needed. We send your order once it is paid. The delivery fee is still
+              paid in cash to the driver.</span></span></label>
+        </div>
         <div class="pay-details" aria-live="polite"></div>
-        <p class="field-note">We do not take card payments. You get an order received email now. Tracking is available when your order is dispatched.</p>
+        <p class="field-note">We never ask for card details on this website: card payments go through Whish. You get an order received email now. Tracking is available when your order is dispatched.</p>
       </fieldset>
 
       <fieldset class="checkout-confirm">
@@ -210,6 +227,7 @@ function renderForm(profile) {
   form.elements.saved_address?.addEventListener('change', (e) =>
     fillAddress(state.addresses.find((a) => a.id === e.target.value)));
   form.elements.governorate.addEventListener('change', renderSummary);
+  form.querySelectorAll('[name=payment_method]').forEach((r) => r.addEventListener('change', renderSummary));
   form.elements.is_gift.addEventListener('change', (e) => {
     const box = form.querySelector('.gift-fields');
     box.hidden = !e.target.checked;
@@ -249,12 +267,14 @@ async function applyVoucher() {
 function showConfirmation(order) {
   const made = (order.items || []).filter((i) => i.made_to_order)
     .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
-  const pay = split(Number(order.total), made);
+  const pay = split(Number(order.total), made, order.payment_method === 'whish');
   const toPay = Number(order.total) <= 0
     ? '<p>Your gift voucher covers this order, so there is nothing more to pay for your jewellery.</p>'
     : `${pay.cash ? `<p>You'll pay <strong>${money(pay.cash + (order.delivery_fee == null ? 0 : Number(order.delivery_fee)))}</strong>
          in cash to the driver when your order arrives${order.delivery_fee == null ? '' : `, including ${money(order.delivery_fee)} delivery`}.</p>` : ''}
-       ${pay.whish ? `<p>Your made-to-order pieces (<strong>${money(pay.whish)}</strong>) are paid by Whish: we'll send you a
+       ${pay.online ? `<p>We'll send you a Whish payment link for your in-stock pieces (<strong>${money(pay.online)}</strong>);
+         you can pay it by debit or credit card. We send your order once it is paid.</p>` : ''}
+       ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish: we'll send you a
          payment link, and production starts once it is paid. They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
   const handover = `<p>${order.delivery_fee === null || order.delivery_fee === undefined
         ? 'We\'ll confirm the delivery fee before dispatch; it is paid to the driver in cash.'

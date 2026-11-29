@@ -131,11 +131,15 @@ export async function sendEmail({ to, subject, html, replyTo, attachments, heade
 
 // Made-to-order pieces are paid by Whish before production; the rest in cash on delivery.
 // Voucher credit goes to the in-stock pieces first.
+// How a website order is paid: made-to-order pieces by Whish before production; in-stock pieces in cash on delivery, or by
+// Whish payment link before dispatch when the customer chose to pay online (payment_method 'whish').
 export function paymentSplit(order) {
   const made = (order.items || []).filter((i) => i.made_to_order)
     .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
-  const cash = Math.max(Number(order.total) - made, 0);
-  return { cash, whish: Number(order.total) - cash };
+  const total = Number(order.total);
+  const inStock = Math.max(total - made, 0);
+  const online = order.payment_method === 'whish' && (order.channel || 'Website') === 'Website';
+  return { cash: online ? 0 : inStock, whish: total - (online ? 0 : inStock), made: total - inStock, online: online ? inStock : 0 };
 }
 
 // Metal, size and any different stone or pearl under each piece.
@@ -180,12 +184,12 @@ export function cashOnDelivery(order) {
 
 // Delivery as its own line, then one total for the driver (and the Whish part, if any).
 function payRows(order) {
-  const { whish } = paymentSplit(order);
+  const { whish, made } = paymentSplit(order);
   const row = (label, amount) => `<tr><td style="padding:8px 0;font-weight:bold">${label}</td><td align="right" style="padding:8px 0;font-weight:bold">${money(amount)}</td></tr>`;
   const delivery = `<tr><td style="padding:6px 0">Delivery</td><td align="right" style="padding:6px 0">${feeKnown(order)
     ? money(order.delivery_fee) : 'Confirmed before dispatch'}</td></tr>`;
   const cashLabel = `Total to pay in cash on delivery${feeKnown(order) ? '' : ' (plus delivery)'}`;
-  return `${delivery}${row(cashLabel, cashOnDelivery(order))}${whish ? row('To pay by Whish before production', whish) : ''}`;
+  return `${delivery}${row(cashLabel, cashOnDelivery(order))}${whish ? row(made ? 'To pay by Whish before production' : 'To pay by Whish payment link', whish) : ''}`;
 }
 
 // The shop's copy also shows each piece's SKU, to match the finance workbook.
@@ -213,7 +217,7 @@ ${order.notes ? `<p style="font-size:15px;line-height:1.6;margin:0"><strong>Note
 }
 
 export function paymentInstructionsHtml(order) {
-  const { cash, whish } = paymentSplit(order);
+  const { cash, whish, made, online } = paymentSplit(order);
   const p = (html) => `<p style="font-size:15px;line-height:1.6">${html}</p>`;
   const fee = feeKnown(order) ? Number(order.delivery_fee) : null;
   const toDriver = cashOnDelivery(order);
@@ -225,7 +229,9 @@ in cash to the driver when your order arrives${breakdown}${fee === null ? ', plu
 Tracking is available when your order is dispatched.`)
     : p('Your gift voucher covers this order. Tracking is available when your order is dispatched.');
   return (toDriver > 0 || !whish ? cashLine : '')
-    + (whish ? p(`Your made-to-order pieces (<strong>${money(whish)}</strong>) are paid by Whish: we will send you a payment
+    + (online ? p(`You chose to pay online: we will send you a Whish payment link for <strong>${money(online)}</strong> for
+your in-stock pieces. You can pay it by debit or credit card, without a Whish account. We send your order once it is paid.`) : '')
+    + (made ? p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish: we will send you a payment
 link, and production starts once it is paid. They take 3–4 weeks and are final sale. Everything is delivered together
 when the whole order is ready.`) : '');
 }
