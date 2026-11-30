@@ -29,7 +29,7 @@ create table if not exists public.products (
 alter table public.products add column if not exists image text;
 
 insert into public.products (slug, name, category, image, price) values
-  ('horseshoe-necklace', 'Fortune Necklace', 'Necklaces', 'images/products/horseshoe-necklace-1.jpg', 445),
+  ('horseshoe-necklace', 'Fortune Necklace', 'Necklaces', 'images/products/horseshoe-necklace-1.jpg', 475),
   ('horseshoe-necklace-black-stone', 'Midnight Horseshoe Necklace', 'Necklaces', 'images/products/horseshoe-necklace-black-stone-1.jpg', 500),
   ('horseshoe-bracelet', 'Midnight Horseshoe Bracelet', 'Bracelets', 'images/products/horseshoe-bracelet-1.jpg', 320),
   ('horseshoe-ring', 'Fortune Ring', 'Rings', 'images/products/horseshoe-ring-1.jpg', 310),
@@ -38,30 +38,30 @@ insert into public.products (slug, name, category, image, price) values
   ('horse-eye-stud', 'Regard Stud Earrings', 'Earrings', 'images/products/horse-eye-stud-1.jpg', 410),
   ('horse-eye-bracelet', 'Regard Bracelet', 'Bracelets', 'images/products/horse-eye-bracelet-1.jpg', 450),
   ('horse-eye-necklace', 'Regard Necklace', 'Necklaces', 'images/products/horse-eye-necklace-1.jpg', 605),
-  ('curved-marquise-necklace', 'Aria Necklace', 'Necklaces', 'images/products/curved-marquise-necklace-1.jpg', 590),
+  ('curved-marquise-necklace', 'Aria Necklace', 'Necklaces', 'images/products/curved-marquise-necklace-1.jpg', 555),
   ('curved-marquise-bracelet', 'Aria Bracelet', 'Bracelets', 'images/products/curved-marquise-bracelet-1.jpg', 410),
-  ('curved-marquise-earrings', 'Aria Earrings', 'Earrings', 'images/products/curved-marquise-earrings-1.jpg', 540),
-  ('eye-necklace', 'Nazar Necklace', 'Necklaces', 'images/products/eye-necklace-1.jpg', 595),
-  ('fatima-pearl-earrings', 'Hamsa Pearl Asymmetric Earrings', 'Earrings', 'images/products/fatima-pearl-earrings-1.jpg', 415),
+  ('curved-marquise-earrings', 'Aria Earrings', 'Earrings', 'images/products/curved-marquise-earrings-1.jpg', 510),
+  ('eye-necklace', 'Nazar Necklace', 'Necklaces', 'images/products/eye-necklace-1.jpg', 555),
+  ('fatima-pearl-earrings', 'Hamsa Pearl Asymmetric Earrings', 'Earrings', 'images/products/fatima-pearl-earrings-1.jpg', 390),
   ('fatima-necklace', 'Hamsa Necklace', 'Necklaces', 'images/products/fatima-necklace-1.jpg', 640),
   ('fatima-ring', 'Hamsa Ring', 'Rings', 'images/products/fatima-ring-1.jpg', 340),
-  ('fatima-anklet', 'Hamsa Anklet', 'Anklets', 'images/products/fatima-anklet-1.jpg', 430),
+  ('fatima-anklet', 'Hamsa Anklet', 'Anklets', 'images/products/fatima-anklet-1.jpg', 400),
   ('v-pendant-necklace', 'Vertex Necklace', 'Necklaces', 'images/products/v-pendant-necklace-1.jpg', 450),
   ('triangle-necklace', 'Tria Necklace', 'Necklaces', 'images/products/triangle-necklace-1.jpg', 450),
   ('v-bird-necklace', 'Envole Necklace', 'Necklaces', 'images/products/v-bird-necklace-1.jpg', 535),
-  ('moon-star-handchain', 'Celeste Handchain', 'Bracelets', 'images/products/moon-star-handchain-1.jpg', 665),
-  ('moon-star-pendant-earring', 'Celeste Drop Earrings', 'Earrings', 'images/products/moon-star-pendant-earring-1.jpg', 440),
+  ('moon-star-handchain', 'Celeste Handchain', 'Bracelets', 'images/products/moon-star-handchain-1.jpg', 620),
+  ('moon-star-pendant-earring', 'Celeste Drop Earrings', 'Earrings', 'images/products/moon-star-pendant-earring-1.jpg', 410),
   ('crescent-moon-earrings', 'Lune Pearl Earrings', 'Earrings', 'images/products/crescent-moon-earrings-1.jpg', 465),
-  ('star-moon-necklace', 'Celestial Necklace', 'Necklaces', 'images/products/star-moon-necklace-1.jpg', 500),
+  ('star-moon-necklace', 'Celestial Necklace', 'Necklaces', 'images/products/star-moon-necklace-1.jpg', 470),
   ('qamar-ring', 'Qamar Ring', 'Rings', 'images/products/qamar-ring-1.jpg', 430),
   ('crescent-moon-ring', 'Lune Ring', 'Rings', 'images/products/crescent-moon-ring-1.jpg', 340),
   ('sun-necklace', 'Sol Necklace', 'Necklaces', 'images/products/sun-necklace-1.jpg', 585),
-  ('sun-ring', 'Sol Ring', 'Rings', 'images/products/sun-ring-1.jpg', 610),
-  ('sun-stud-earrings', 'Sol Stud Earrings', 'Earrings', 'images/products/sun-stud-earrings-1.jpg', 565),
-  ('seahorse-pearl-bracelet', 'Seahorse Bracelet', 'Bracelets', 'images/products/seahorse-pearl-bracelet-1.jpg', 380),
-  ('wave-bracelet', 'Marée Bracelet', 'Bracelets', 'images/products/wave-bracelet-1.jpg', 410),
-  ('arrow-necklace', 'Arrow Necklace', 'Necklaces', 'images/products/arrow-necklace-1.jpg', 505),
-  ('arrow-bracelet', 'Arrow Bracelet', 'Bracelets', 'images/products/arrow-bracelet-1.jpg', 584),
+  ('sun-ring', 'Sol Ring', 'Rings', 'images/products/sun-ring-1.jpg', 570),
+  ('sun-stud-earrings', 'Sol Stud Earrings', 'Earrings', 'images/products/sun-stud-earrings-1.jpg', 530),
+  ('seahorse-pearl-bracelet', 'Seahorse Bracelet', 'Bracelets', 'images/products/seahorse-pearl-bracelet-1.jpg', 355),
+  ('wave-bracelet', 'Marée Bracelet', 'Bracelets', 'images/products/wave-bracelet-1.jpg', 385),
+  ('arrow-necklace', 'Arrow Necklace', 'Necklaces', 'images/products/arrow-necklace-1.jpg', 475),
+  ('arrow-bracelet', 'Arrow Bracelet', 'Bracelets', 'images/products/arrow-bracelet-1.jpg', 550),
   ('arrow-earrings', 'Arrow Drop Earrings', 'Earrings', 'images/products/arrow-earrings-1.jpg', 499),
   ('arrow-open-ring', 'Diverge Arrow Ring', 'Rings', 'images/products/arrow-open-ring-1.jpg', 595),
   ('arrow-ring', 'Sahm Ring', 'Rings', 'images/products/arrow-ring-1.jpg', 690)
@@ -125,6 +125,32 @@ begin
   insert into private.applied_updates (name) values ('fortune-necklace-445') on conflict (name) do nothing;
   if found then
     update public.products set price = 445 where slug = 'horseshoe-necklace';
+  end if;
+end $$;
+-- New prices for 15 designs (owner, 30 November 2026), including the Fortune Necklace at $475. Applied once.
+do $$
+begin
+  insert into private.applied_updates (name) values ('prices-2026-11-30') on conflict (name) do nothing;
+  if found then
+    update public.products p set price = v.price
+      from (values
+    ('fatima-anklet', 400),
+    ('seahorse-pearl-bracelet', 355),
+    ('moon-star-handchain', 620),
+    ('arrow-bracelet', 550),
+    ('wave-bracelet', 385),
+    ('fatima-pearl-earrings', 390),
+    ('moon-star-pendant-earring', 410),
+    ('sun-stud-earrings', 530),
+    ('curved-marquise-earrings', 510),
+    ('eye-necklace', 555),
+    ('star-moon-necklace', 470),
+    ('arrow-necklace', 475),
+    ('horseshoe-necklace', 475),
+    ('curved-marquise-necklace', 555),
+    ('sun-ring', 570)
+      ) as v(slug, price)
+     where p.slug = v.slug;
   end if;
 end $$;
 
