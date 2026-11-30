@@ -102,7 +102,7 @@ P = [
          "A Y-shaped 18k yellow gold necklace featuring a horseshoe set with black zircons, finished with a fine drop chain ending in a white zircon.",
          "Black and white zircon", "Y-shaped gold necklace with a black zircon horseshoe, worn with a white top",
          "Designed as a subtle charm for everyday wear.", imgs=3),
-    item("horseshoe-bracelet", "Midnight Horseshoe Bracelet", "Bracelets", "equestrian", 320,
+    item("horseshoe-bracelet", "Midnight Horseshoe Bracelet", "Bracelets", "equestrian", 350,
          "A fine 18k yellow gold chain bracelet featuring a horseshoe set with black zircons, paired with a brilliant white zircon.",
          "Black and white zircon", "Gold chain bracelet with a black zircon horseshoe and a white zircon, on the wrist", imgs=3),
     item("horseshoe-ring", "Fortune Ring", "Rings", "equestrian", 310,

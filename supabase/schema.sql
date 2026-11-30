@@ -31,7 +31,7 @@ alter table public.products add column if not exists image text;
 insert into public.products (slug, name, category, image, price) values
   ('horseshoe-necklace', 'Fortune Necklace', 'Necklaces', 'images/products/horseshoe-necklace-1.jpg', 475),
   ('horseshoe-necklace-black-stone', 'Midnight Horseshoe Necklace', 'Necklaces', 'images/products/horseshoe-necklace-black-stone-1.jpg', 500),
-  ('horseshoe-bracelet', 'Midnight Horseshoe Bracelet', 'Bracelets', 'images/products/horseshoe-bracelet-1.jpg', 320),
+  ('horseshoe-bracelet', 'Midnight Horseshoe Bracelet', 'Bracelets', 'images/products/horseshoe-bracelet-1.jpg', 350),
   ('horseshoe-ring', 'Fortune Ring', 'Rings', 'images/products/horseshoe-ring-1.jpg', 310),
   ('horseshoe-chain-earrings', 'Midnight Horseshoe Earring', 'Earrings', 'images/products/horseshoe-chain-earrings-1.jpg', 435),
   ('horse-eye-ring', 'Regard Ring', 'Rings', 'images/products/horse-eye-ring-1.jpg', 575),
@@ -151,6 +151,14 @@ begin
     ('sun-ring', 570)
       ) as v(slug, price)
      where p.slug = v.slug;
+  end if;
+end $$;
+-- The Midnight Horseshoe Bracelet at $350 (owner, 30 November 2026). Applied once.
+do $$
+begin
+  insert into private.applied_updates (name) values ('midnight-bracelet-350') on conflict (name) do nothing;
+  if found then
+    update public.products set price = 350 where slug = 'horseshoe-bracelet';
   end if;
 end $$;
 
