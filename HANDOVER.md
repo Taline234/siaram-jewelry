@@ -18,10 +18,11 @@ on it and say "read HANDOVER.md first".
   All 18k yellow gold with zircon; the Seahorse Bracelet has zircon and pearls. Coloured stones (red,
   turquoise, black) are described as in the catalogue — **still to confirm whether they are zircon**.
 - Categories: Necklaces, Earrings, Rings, Bracelets (the Celeste Handchain is a bracelet), Anklets.
-- Delivery: Lebanon only, **not South Lebanon**; free collection by appointment. The courier is Wakilni,
+- Delivery: Lebanon only, **not South Lebanon**; or free pick-up by appointment (chosen at checkout; the address is sent on WhatsApp). The courier is Wakilni,
   but **the courier is not named anywhere on the site** (owner's choice).
-- Payment: website orders are **cash** (to the courier on delivery, or at collection); gift-voucher credit
-  is applied first. The delivery fee is always paid to the courier in cash, never by voucher.
+- Payment: in-stock pieces are **cash** (to the courier on delivery, or at pick-up) or a Whish payment link; made-to-order
+  pieces are paid in full by Whish; custom and personalised pieces are 50% deposit (Whish link on WhatsApp) and 50% before
+  delivery or pick-up. Gift-voucher credit is applied first. The delivery fee is always paid to the courier in cash, never by voucher.
 - Customers must be 18+ (tick box); birthday optional. Marketing by email/WhatsApp is opt-in.
 - Gift vouchers: from $100, valid 6 months, jewellery only. Inactive accounts: reminder at 12 months,
   deletion notice at 24 months, deleted 30 days later; orders are kept.

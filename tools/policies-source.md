@@ -1,12 +1,12 @@
 # Terms and conditions
 
-*Last updated 30 October 2026*
+*Last updated 4 December 2026*
 
 ## About Siaram
 
 Siaram Jewelry is operated by \[LEGAL OPERATOR NAME\], trading as Siaram Jewelry, at \[BUSINESS ADDRESS\], Lebanon. Registration details: \[REGISTRATION NUMBER AND PLACE, AS APPLICABLE\]. Contact us at customerservice@siaramjewelry.com or +961 76052068
 
-These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We currently accept orders for delivery in Lebanon only. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
+These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We currently accept orders for delivery within Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
 
 ## Our jewellery and product information
 
@@ -16,7 +16,7 @@ Photographs show the design, but screen settings may affect colour and photograp
 
 ## Prices and delivery charges
 
-Prices are quoted in US dollars. The price, any applicable taxes or charges, delivery fee and payment arrangements will be shown or confirmed before you commit to the order. You are responsible for paying the delivery fee, which is disclosed before you place your order even when you pay it directly to the courier. For international orders, you are also responsible for customs clearance, import duties, taxes and any related fees, as set out in our Shipping policy. At checkout you confirm that you agree to these delivery and returns terms.
+Prices are quoted in US dollars. The price, any applicable taxes or charges, delivery fee and payment arrangements will be shown or confirmed before you commit to the order. If we deliver your order, you are responsible for paying the delivery fee, which is disclosed before you place your order even when you pay it directly to the courier. Pick-up is free. For international orders, you are also responsible for customs clearance, import duties, taxes and any related fees, as set out in our Shipping policy. At checkout you confirm that you agree to these delivery and returns terms.
 
 A written quotation is valid for 48 hours unless it states another expiry time. After acceptance and the required payment, we will not increase the agreed price because gold prices change. Customer-requested changes require a separate approved quotation.
 
@@ -28,17 +28,17 @@ Please check your contact details, delivery address, size and order details. Tel
 
 ## Payment
 
-Website orders for pieces in stock are paid either in cash to the courier on delivery, together with the courier's delivery fee, or online by Whish payment link before dispatch (by debit or credit card), in which case only the delivery fee is paid in cash to the courier. We send the order once the payment link is paid. Gift-voucher credit is applied first.
+Website orders for pieces in stock are paid either in cash (to the courier on delivery, together with the courier's delivery fee, or when you pick up your order), or online by Whish payment link before dispatch or pick-up (by debit or credit card), in which case only the delivery fee, if any, is paid in cash to the courier. We send the order, or have it ready to pick up, once the payment link is paid. Gift-voucher credit is applied first.
 
-Pieces made to order (rose or white gold, or a piece that is out of stock) are paid in full by Whish before production starts. After you order, we send you a Whish payment link. Production starts once the payment clears. We do not take card payments, and we will never ask for card numbers or security codes. Custom pieces are also paid in full by Whish before production, as set out in our Custom orders policy.
+Pieces made to order (rose or white gold, or a piece that is out of stock) are paid in full by Whish before production starts. After you order, we send you a Whish payment link on WhatsApp. Production starts once the payment clears. We do not take card payments, and we will never ask for card numbers or security codes. Custom and personalised pieces are paid in two parts by Whish: a 50% deposit before production and the remaining 50% before delivery or pick-up, as set out in our Custom orders policy.
 
 # Terms and conditions continued
 
 ## Cancellations before dispatch
 
-Pieces in stock can be cancelled free of charge until the order is dispatched. To cancel, contact customerservice@siaramjewelry.com or the channel you used to place the order, with your order reference. Any gift-voucher credit used goes back onto the voucher.
+Pieces in stock can be cancelled free of charge until the order is dispatched or picked up. To cancel, contact customerservice@siaramjewelry.com or the channel you used to place the order, with your order reference. Any gift-voucher credit used goes back onto the voucher.
 
-Made-to-order pieces (rose or white gold, or a design that is out of stock) cannot be cancelled once ordered, because production starts straight away. They are final sale, so they cannot be returned or exchanged for a change of mind. Custom, personalised and engraved pieces are also final sale and follow our Custom orders policy. Earrings are final sale for hygiene reasons, so they cannot be returned or exchanged; in-stock earrings can still be cancelled free of charge until the order is dispatched. This does not affect any cancellation or refund right provided by law.
+Made-to-order pieces (rose or white gold, or a design that is out of stock) cannot be cancelled once ordered, because production starts straight away. They are final sale, so they cannot be returned or exchanged for a change of mind. Custom, personalised and engraved pieces are also final sale and follow our Custom orders policy. Earrings are final sale for hygiene reasons, so they cannot be returned or exchanged; in-stock earrings can still be cancelled free of charge until the order is dispatched or picked up. This does not affect any cancellation or refund right provided by law.
 
 ## Accounts and website use
 
@@ -70,7 +70,7 @@ Updated policies apply to future orders from the stated effective date. The vers
 
 # Custom orders
 
-*Last updated 30 October 2026*
+*Last updated 4 December 2026*
 
 ## Design and approval
 
@@ -80,15 +80,15 @@ Approval covers the design, spelling and lettering, size, metal colour, stones, 
 
 ## Payment
 
-Custom pieces are paid in two parts: 50% before production and the remaining 50% before shipping. After approval, we send a Whish payment link for the first 50% of the price of the piece. Please pay it within 48 hours of approving the design and quote. After 48 hours, the quote may change with the price of gold. Once the payment clears, we submit the order for production and email you to confirm it is in production. The first payment is refundable before submission. After submission it is non-refundable if you cancel. We disclose this before payment.
+Custom and personalised pieces (such as name necklaces and bracelets) are paid in two parts: a 50% deposit before production and the remaining 50% before delivery or pick-up. After approval, we send you a Whish payment link on WhatsApp for the 50% deposit. Please pay it within 48 hours of approving the design and quote. After 48 hours, the quote may change with the price of gold. Once the deposit clears, we submit the order for production and email you to confirm it is in production. The deposit is refundable before submission. After submission it is non-refundable if you cancel. We disclose this before payment.
 
-When the piece is ready, we send a Whish payment link for the remaining 50%, and we ship the piece once that payment clears. Any delivery fee is separate, disclosed in advance and paid to the courier in cash on delivery.
+When the piece is ready, we send you a Whish payment link on WhatsApp for the remaining 50%. Once it clears, we deliver the piece, or arrange a time for you to pick it up. Pick-up is free, by appointment. Any delivery fee is separate, disclosed in advance and paid to the courier in cash on delivery.
 
 If, after taking payment, Siaram cannot supply the agreed piece and you do not accept an alternative, we will refund the payments for that piece. This is different from a customer deciding to cancel a producible, approved piece after production submission.
 
 ## Production time and later changes
 
-Custom production and delivery normally take three to four weeks from production submission after approval and cleared payment, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
+Custom production and delivery normally take three to four weeks from production submission after approval and cleared deposit, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
 
 Changes after submission may not be possible. We quote any additional cost and revised timing for your approval. If we followed your approval of an incorrect spelling or size, correction, resizing or remaking may carry extra labour and material charges, depending on feasibility. Siaram errors are corrected at our expense.
 
@@ -106,11 +106,15 @@ We may photograph and share our pieces without identifying the customer. We will
 
 # Shipping and delivery
 
-*Last updated 30 October 2026*
+*Last updated 4 December 2026*
 
 ## Where we deliver
 
 We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted. We do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
+
+## Pick-up
+
+Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. Pick-up is by appointment: when your order is ready, we message you on WhatsApp to arrange a time and send you the pick-up address. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
 
 ## Delivery estimates
 
@@ -122,7 +126,7 @@ These are estimated arrival times, not merely dispatch times. We will notify you
 
 ## Charges and receipt
 
-We arrange the courier. Delivery charges depend on the destination and service and are disclosed before you commit to the order. You are responsible for paying the delivery fee. Within Lebanon, it is paid to the courier in cash. Please provide an accurate address and a working phone number and ensure an authorised recipient can receive the package.
+We arrange the courier. Delivery charges depend on the destination and service and are disclosed before you commit to the order. If we deliver your order, you are responsible for paying the delivery fee; pick-up is free. Within Lebanon, it is paid to the courier in cash. Please provide an accurate address and a working phone number and ensure an authorised recipient can receive the package.
 
 Tracking is available when your order is dispatched. Please check the package on arrival. If it appears opened or damaged, photograph it if possible and notify us promptly, preferably within 48 hours. Keep the packaging while we review the issue. You do not need an unboxing video to make a claim.
 

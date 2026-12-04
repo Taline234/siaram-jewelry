@@ -370,7 +370,7 @@ create table if not exists public.orders (
   email           text not null,
   phone           text not null,
   fulfilment      text not null default 'delivery' check (fulfilment in ('delivery', 'collection')),
-  governorate     text,            -- empty for collection by appointment
+  governorate     text,            -- empty for pick-up by appointment ('collection')
   city            text,
   street          text,
   building        text,
@@ -396,7 +396,7 @@ alter table public.orders add column if not exists is_gift boolean not null defa
 alter table public.orders add column if not exists gift_recipient_name text;
 alter table public.orders add column if not exists gift_recipient_phone text;
 alter table public.orders add column if not exists gift_message text;
--- How the customer pays: 'whish' before production, or 'cash' to the courier on delivery. Older orders may be collections.
+-- How the customer pays: 'whish' (payment link), or 'cash' to the courier on delivery or at pick-up ('collection').
 alter table public.orders drop constraint if exists orders_payment_method_check;
 alter table public.orders add constraint orders_payment_method_check
   check (payment_method in ('whish', 'cash', 'card', 'bank', 'voucher'));  -- card, bank, voucher: sales recorded by the owner
@@ -745,13 +745,13 @@ begin
     raise exception 'Please agree to the delivery and returns terms to place your order.' using errcode = 'P0001';
   end if;
 
-  -- Collection was withdrawn on 30 October 2026: website orders are delivered by courier.
-  if coalesce(p->>'fulfilment', 'delivery') <> 'delivery' then
-    raise exception 'Collection is no longer available. We deliver within Lebanon by courier.' using errcode = 'P0001';
+  -- Delivery by courier, or free pick-up by appointment ('collection', offered again from 4 December 2026).
+  if coalesce(p->>'fulfilment', 'delivery') not in ('delivery', 'collection') then
+    raise exception 'Please choose delivery or pick-up.' using errcode = 'P0001';
   end if;
-  -- In-stock pieces: cash on delivery, or a Whish payment link before dispatch ('whish', chosen at checkout).
+  -- In-stock pieces: cash (on delivery or at pick-up), or a Whish payment link before dispatch or pick-up ('whish').
   if coalesce(p->>'payment_method', 'cash') not in ('cash', 'whish') then
-    raise exception 'Please choose cash on delivery or a Whish payment link.' using errcode = 'P0001';
+    raise exception 'Please choose cash or a Whish payment link.' using errcode = 'P0001';
   end if;
   foreach v_field in array (case when v_collect then array['customer_name','email','phone']
                                  else array['customer_name','email','phone','governorate','city','street'] end) loop
@@ -791,8 +791,8 @@ begin
           case when v_collect then 'collection' else 'delivery' end,
           v_area.governorate, nullif(trim(p->>'city'), ''), nullif(trim(p->>'street'), ''),
           nullif(trim(p->>'building'), ''), nullif(trim(p->>'floor'), ''), nullif(trim(p->>'notes'), ''),
-          0, v_area.delivery_fee, 0, true,
-          -- Cash orders are paid on delivery or collection, so they go straight to preparation.
+          0, case when v_collect then 0 else v_area.delivery_fee end, 0, true,  -- pick-up is free
+          -- Cash orders are paid on delivery or at pick-up, so they go straight to preparation.
           case when p->>'payment_method' = 'whish' then 'whish' else 'cash' end, 'received', now(), nullif(p->>'submission_id', ''),
           coalesce((p->>'is_gift')::boolean, false),
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_name'), 200), '') end,
@@ -1495,8 +1495,10 @@ begin
     update public.orders set dispatched_email_at = null where id = p_order_id;
     return false;
   end if;
+  -- 'On its way' for a delivery; 'ready to pick up' for a pick-up order set to ready.
   update public.orders set dispatched_email_at = now()
-   where id = p_order_id and status = 'dispatched' and dispatched_email_at is null;
+   where id = p_order_id and dispatched_email_at is null
+     and (status = 'dispatched' or (status = 'ready' and fulfilment = 'collection'));
   return found;
 end;
 $$;
@@ -1522,6 +1524,12 @@ $$;
 drop trigger if exists order_dispatched on public.orders;
 create trigger order_dispatched after update of status on public.orders
   for each row when (new.status = 'dispatched' and old.status is distinct from 'dispatched'
+                     and new.dispatched_email_at is null)
+  execute function private.order_dispatched();
+-- A pick-up order set to 'ready' emails the customer that it is ready to pick up (same function, same once-only claim).
+drop trigger if exists order_ready_pickup on public.orders;
+create trigger order_ready_pickup after update of status on public.orders
+  for each row when (new.status = 'ready' and old.status is distinct from 'ready' and new.fulfilment = 'collection'
                      and new.dispatched_email_at is null)
   execute function private.order_dispatched();
 

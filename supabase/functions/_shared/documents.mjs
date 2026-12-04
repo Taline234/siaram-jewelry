@@ -118,8 +118,9 @@ function paymentLabel(order) {
   if (order.channel && order.channel !== 'Website') return RECORDED_PAYMENT[order.payment_method] || 'Cash';
   const made = (order.items || []).some((i) => i.made_to_order);
   const ready = (order.items || []).some((i) => !i.made_to_order);
-  if (made && ready) return order.payment_method === 'whish' ? 'Whish' : 'Cash on delivery + Whish';
-  return made || order.payment_method === 'whish' ? 'Whish' : 'Cash on delivery';
+  const cash = order.fulfilment === 'collection' ? 'Cash at pick-up' : 'Cash on delivery';
+  if (made && ready) return order.payment_method === 'whish' ? 'Whish' : `${cash} + Whish`;
+  return made || order.payment_method === 'whish' ? 'Whish' : cash;
 }
 
 function billTo(order) {

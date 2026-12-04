@@ -277,13 +277,13 @@ assert.match(await page.locator('.made-to-order-terms').textContent(), /includin
 await page.waitForSelector('.stock-status .availability');
 assert.match(await page.locator('.stock-status').textContent(), /In stock · delivered in 2–4 business days/, 'yellow gold is in stock');
 await page.selectOption('.product-buy .qty-select', '2');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · delivered in 3–4 weeks, paid by Whish, final sale Only 1 in stock: choose 1 to receive it in 2–4 business days\./,
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, paid by Whish, final sale Only 1 in stock: choose 1 to receive it in 2–4 business days\./,
   'asking for more than is in stock says made to order before the order, as the database will decide');
 await page.selectOption('.product-buy .qty-select', '1');
 assert.match(await page.locator('.stock-status').textContent(), /In stock/, 'back to one: in stock again');
 await page.click('.metal-choice:has([value=rose])');
 assert.ok(await page.locator('[data-metal-note=other]').isVisible() && await page.locator('[data-metal-note=yellow]').isHidden(), 'choosing rose gold shows the rose and white gold note');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · delivered in 3–4 weeks, paid by Whish, final sale/, 'rose gold is made to order');
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, paid by Whish, final sale/, 'rose gold is made to order');
 assert.ok(await page.locator('#alt-stone').isHidden(), 'the different stone list stays folded away until asked for');
 await page.click('.alt-stone summary');
 await page.selectOption('#alt-stone', 'black zircon');
@@ -321,7 +321,8 @@ const govs = await page.locator('[name=governorate] option').allTextContents();
 assert.ok(!govs.includes('South') && !govs.includes('Nabatieh'), 'South and Nabatieh are not offered');
 assert.ok(govs.includes('Bekaa') && govs.includes('Beirut'));
 assert.match(await page.locator('.checkout-main').textContent(), /within Lebanon, except Baalbek-Hermel, Nabatieh, South, by Wakilni/);
-assert.equal(await page.locator('[name=fulfilment][value=collection]').count(), 0, 'collection is not offered');
+assert.equal(await page.locator('[name=fulfilment][value=collection]').count(), 1, 'free pick-up is offered');
+assert.equal(await page.locator('[name=fulfilment][value=delivery]').isChecked(), true, 'delivery is the default');
 assert.equal(await page.locator('.checkout-mode a[href="account.html?next=checkout.html#create"]').count(), 1, 'guests can create an account');
 step('checkout lists Lebanese governorates without South');
 
@@ -482,6 +483,20 @@ assert.match(await page.locator('.summary-lines').textContent(), /Total to pay i
 assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before dispatch: \$85\.00/);
 await page.check('[name=payment_method][value=cash]', { force: true });
 assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/, 'and back to cash on delivery');
+// Pick-up: free, no address, cash paid at pick-up; switching back to delivery keeps the address.
+await page.check('[name=fulfilment][value=collection]', { force: true });
+assert.equal(await page.locator('.address-fields').isVisible(), false, 'no address for a pick-up');
+assert.match(await page.locator('.summary-lines').textContent(), /Pick-up\s*Free\s*Total to pay in cash at pick-up\s*\$85\.00/);
+assert.match(await page.locator('.pay-choice').textContent(), /Cash at pick-up/);
+assert.match(await page.locator('.pay-details').textContent(), /Cash at pick-up: \$85\.00/);
+await shot('checkout-pickup');
+await page.check('[name=payment_method][value=whish]', { force: true });
+assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before pick-up: \$85\.00/);
+assert.doesNotMatch(await page.locator('.summary-lines').textContent(), /cash/i, 'nothing to pay in cash');
+await page.check('[name=payment_method][value=cash]', { force: true });
+await page.check('[name=fulfilment][value=delivery]', { force: true });
+assert.equal(await page.inputValue('[name=governorate]'), 'Mount Lebanon', 'the address is kept');
+assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/);
 await page.check('[name=accept_terms]');
 await page.click('button[type=submit]');
 await page.waitForSelector('.order-done');

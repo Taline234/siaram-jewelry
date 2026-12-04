@@ -1,7 +1,10 @@
 // POST /functions/v1/order-status — called by the database when an order's status becomes 'dispatched'
-// (see the order_dispatched trigger in schema.sql). Emails the customer that the order is on its way,
-// once per order. Only the database knows the secret it must send.
-import { cashOnDelivery, configured, emailLayout, escapeHtml, json, money, orderSummaryHtml, readJson, rpc, sendEmail } from '../store.mjs';
+// (see the order_dispatched trigger in schema.sql), or when a pick-up order becomes 'ready' (order_ready_pickup).
+// Emails the customer that the order is on its way, or ready to pick up, once per order. Only the database knows
+// the secret it must send.
+import {
+  cashOnDelivery, configured, emailLayout, escapeHtml, isPickup, json, money, orderSummaryHtml, readJson, rpc, sendEmail,
+} from '../store.mjs';
 
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -14,6 +17,23 @@ export default async (req) => {
   if (!(await rpc('claim_dispatch_email', { p_order_id: orderId }))) return json({ sent: false, reason: 'already sent or not dispatched' });
 
   const order = await rpc('order_summary', { p_order_id: orderId });
+  if (isPickup(order)) {
+    const cash = cashOnDelivery(order);
+    const sent = await sendEmail({
+      to: order.email,
+      subject: `Your Siaram order ${order.reference} is ready to pick up`,
+      html: emailLayout(`Your order is ready, ${order.customer_name.split(' ')[0]}!`,
+        `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> is ready to pick up.
+         We will message you on WhatsApp to arrange a time and send you the pick-up address.</p>
+         <p style="font-size:15px;line-height:1.6">${cash > 0 ? `Please bring <strong>${money(cash)}</strong> in cash.`
+           : 'There is nothing more to pay.'}</p>${orderSummaryHtml(order)}`),
+    });
+    if (!sent) {
+      await rpc('claim_dispatch_email', { p_order_id: orderId, p_release: true });
+      return json({ sent: false, reason: 'email failed' }, 502);
+    }
+    return json({ sent: true });
+  }
   const toDriver = cashOnDelivery(order);
   const fee = order.delivery_fee == null ? null : Number(order.delivery_fee);
   const toPay = toDriver > 0

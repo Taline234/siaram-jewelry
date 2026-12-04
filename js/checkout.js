@@ -1,4 +1,5 @@
-// Checkout page: guest, sign-in or new-account checkout, Lebanon-only delivery, gift vouchers, cash on delivery or a Whish payment link.
+// Checkout page: guest, sign-in or new-account checkout, delivery within Lebanon or free pick-up by appointment, gift vouchers,
+// cash (on delivery or at pick-up) or a Whish payment link.
 import {
   apiUrl, availabilityHtml, escapeHtml, getCart, getClient, getSession, inStock, lineKey, loadProducts, loadStock, money,
   optionsLabel, purchasable, setCart, storeEnabled,
@@ -10,30 +11,34 @@ const state = { voucher: null, areas: [], products: {}, session: null, addresses
 const field = (name, label, attrs = '') => `<label class="field"><span>${label}</span>
   <input name="${name}" ${attrs} /></label>`;
 
+// Pick-up (fulfilment 'collection') is free and needs no address.
+const collecting = () => root.querySelector('[name=fulfilment]:checked')?.value === 'collection';
+
 function totals() {
   const cart = getCart();
   const subtotal = cart.reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
+  const collect = collecting();
   const gov = root.querySelector('[name=governorate]')?.value;
-  const area = state.areas.find((a) => a.governorate === gov);
+  const area = collect ? { delivery_fee: 0 } : state.areas.find((a) => a.governorate === gov);
   const fee = area ? area.delivery_fee : null;
   // Delivery is paid to the courier in cash, so neither the jewellery total nor a voucher covers it.
   const discount = state.voucher ? Math.min(state.voucher.balance, subtotal) : 0;
   const made = cart.filter((i) => !inStock(state.stock, i))
     .reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
   const online = root.querySelector('[name=payment_method]:checked')?.value === 'whish';
-  return { cart, subtotal, fee, discount, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
+  return { cart, subtotal, fee, discount, collect, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
 }
 
-// Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash on delivery, or, when the
-// customer chooses to pay online, by Whish payment link before dispatch. Voucher credit goes to the in-stock pieces first.
+// Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash (on delivery or at pick-up), or,
+// when the customer chooses to pay online, by Whish payment link before dispatch or pick-up. Voucher credit goes to the in-stock pieces first.
 function split(total, madeToOrder, online) {
   const inStock = Math.max(total - madeToOrder, 0);
   return { inStock, cash: online ? 0 : inStock, online: online ? inStock : 0, made: total - inStock,
            whish: total - (online ? 0 : inStock) };
 }
 
-// How this basket is paid: in-stock pieces in cash on delivery, made-to-order pieces in full by Whish payment link
-// before production, delivery always in cash to the driver, and voucher credit off the jewellery (in-stock first).
+// How this basket is paid: in-stock pieces in cash (on delivery or at pick-up), made-to-order pieces in full by Whish payment
+// link before production, delivery always in cash to the driver, and voucher credit off the jewellery (in-stock first).
 function renderPayment(t, feeKnown, toDriver) {
   const box = root.querySelector('.pay-details');
   if (!box) return;
@@ -43,9 +48,9 @@ function renderPayment(t, feeKnown, toDriver) {
   const fee = !t.areaChosen ? 'the delivery fee' : feeKnown ? `${money(t.fee)} delivery` : 'the delivery fee (confirmed before dispatch)';
   const parts = [];
   if (t.online) {
-    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before dispatch: ${money(t.online)}</strong><br /><span>For your
-      in-stock pieces. We send you the link after you order; you can pay it by debit or credit card, without a Whish account.
-      We send your order once it is paid.</span></span></p>`);
+    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before ${t.collect ? 'pick-up' : 'dispatch'}: ${money(t.online)}</strong><br /><span>For your
+      in-stock pieces. We send you the link on WhatsApp after you order; you can pay it by debit or credit card, without a Whish account.
+      ${t.collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</span></span></p>`);
   }
   if (t.made) {
     parts.push(`<p class="pay-option"><span><strong>Whish payment link, before production: ${money(t.made)}</strong><br /><span>For the
@@ -53,10 +58,19 @@ function renderPayment(t, feeKnown, toDriver) {
       once it is paid. Made-to-order pieces cannot be cancelled once ordered and are final sale.</span></span></p>`);
   }
   const jewelleryCash = t.cash ? `${money(t.cash)} for your in-stock jewellery and ` : '';
-  parts.push(`<p class="pay-option"><span><strong>Cash to the driver: ${feeKnown ? money(toDriver) : `${money(toDriver)} plus delivery`}</strong><br /><span>Paid
-    to the driver when your order arrives: ${jewelleryCash}${fee}.${t.whish
-      ? ' Pieces paid by Whish are not paid again.' : ''}</span></span></p>`);
-  if (t.made && t.inStock) parts.push('<p class="field-note">Your order is delivered together, once the made-to-order pieces are ready.</p>');
+  if (t.collect) {
+    if (t.cash) {
+      parts.push(`<p class="pay-option"><span><strong>Cash at pick-up: ${money(t.cash)}</strong><br /><span>Paid when you pick up
+        your in-stock jewellery. Pick-up is free.${t.whish ? ' Pieces paid by Whish are not paid again.' : ''}</span></span></p>`);
+    }
+  } else {
+    parts.push(`<p class="pay-option"><span><strong>Cash to the driver: ${feeKnown ? money(toDriver) : `${money(toDriver)} plus delivery`}</strong><br /><span>Paid
+      to the driver when your order arrives: ${jewelleryCash}${fee}.${t.whish
+        ? ' Pieces paid by Whish are not paid again.' : ''}</span></span></p>`);
+  }
+  if (t.made && t.inStock) {
+    parts.push(`<p class="field-note">${t.collect ? 'You pick up your whole order together' : 'Your order is delivered together'}, once the made-to-order pieces are ready.</p>`);
+  }
   if (t.discount) parts.push(`<p class="field-note">Your gift voucher takes ${money(t.discount)} off your jewellery (in-stock pieces first). It does not cover delivery.</p>`);
   box.innerHTML = parts.join('');
 }
@@ -69,16 +83,30 @@ function renderSummary() {
       <small class="summary-options">${optionsLabel(i)}</small>${availabilityHtml(state.stock, i)}</span><span>${money(p.price * i.quantity)}</span></div>`;
   }).join('');
   const feeKnown = t.areaChosen && t.fee !== null;
-  const delivery = !t.areaChosen ? 'Choose your area' : t.fee === null ? 'Confirmed before dispatch' : money(t.fee);
+  const delivery = t.collect ? 'Free' : !t.areaChosen ? 'Choose your area' : t.fee === null ? 'Confirmed before dispatch' : money(t.fee);
   const toDriver = t.cash + (feeKnown ? Number(t.fee) : 0);
+  const cashLabel = t.collect ? 'Total to pay in cash at pick-up' : `Total to pay in cash on delivery${feeKnown ? '' : ' (plus delivery)'}`;
+  const note = t.collect ? (t.cash ? 'You pay in cash when you pick up your order.' : '')
+    : `You pay the driver in cash when your order arrives${feeKnown ? ', delivery included' : ''}.`;
   root.querySelector('.summary-lines').innerHTML = `${lines}
     <div class="summary-row summary-sub"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>
     ${t.discount ? `<div class="summary-row"><span>Gift voucher</span><span>&minus;${money(t.discount)}</span></div>` : ''}
-    <div class="summary-row"><span>Delivery</span><span>${delivery}</span></div>
-    ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>Total to pay in cash on delivery${feeKnown ? '' : ' (plus delivery)'}</span><span>${money(toDriver)}</span></div>` : ''}
+    <div class="summary-row"><span>${t.collect ? 'Pick-up' : 'Delivery'}</span><span>${delivery}</span></div>
+    ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>${cashLabel}</span><span>${money(toDriver)}</span></div>` : ''}
     ${t.whish ? `<div class="summary-row summary-total"><span>${t.made ? 'To pay by Whish before production' : 'To pay by Whish payment link'}</span><span>${money(t.whish)}</span></div>` : ''}
-    <p class="summary-note">You pay the driver in cash when your order arrives${feeKnown ? ', delivery included' : ''}.</p>`;
+    ${note ? `<p class="summary-note">${note}</p>` : ''}`;
   renderPayment(t, feeKnown, toDriver);
+}
+
+// Delivery or pick-up: pick-up hides (and stops requiring) the address, and changes the wording that depends on it.
+function syncFulfilment() {
+  const collect = collecting();
+  const address = root.querySelector('.delivery-fieldset');
+  address.hidden = collect;
+  address.disabled = collect;
+  root.querySelectorAll('.only-delivery').forEach((el) => { el.hidden = collect; });
+  root.querySelectorAll('.only-collect').forEach((el) => { el.hidden = !collect; });
+  renderSummary();
 }
 
 function fillAddress(a) {
@@ -127,12 +155,22 @@ function renderForm(profile) {
         </fieldset>
       </fieldset>
 
-      <fieldset><legend>Delivery address</legend>
+      <fieldset><legend>Delivery or pick-up</legend>
+        <div class="fulfilment-options fulfilment-choice" role="radiogroup" aria-label="Delivery or pick-up">
+          <label class="pay-option"><input type="radio" name="fulfilment" value="delivery" checked />
+            <span><strong>Delivery by courier</strong><br /><span>Within Lebanon, by Wakilni. The delivery fee is paid to the
+              driver in cash.</span></span></label>
+          <label class="pay-option"><input type="radio" name="fulfilment" value="collection" />
+            <span><strong>Pick up (free)</strong><br /><span>Collect your order from us by appointment. When it is ready, we
+              message you on WhatsApp to arrange a time and send you the pick-up address.</span></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="delivery-fieldset"><legend>Delivery address</legend>
         <p class="field-note">We deliver within Lebanon${closed.length ? `, except ${closed.map(escapeHtml).join(', ')}` : ''}, by Wakilni.
           In-stock pieces arrive in 2&ndash;3 business days in Beirut and nearby (Jnah to Dbayeh, up to Baabda) and
           3&ndash;4 business days elsewhere; pieces made to order in 3&ndash;4 weeks.
           The delivery fee is paid to the courier in cash. Your address also appears on your receipt.</p>
-        <input type="hidden" name="fulfilment" value="delivery" />
         <div class="address-fields">
         ${state.addresses.length ? `<label class="field"><span>Saved addresses</span>
           <select name="saved_address">${state.addresses.map((a) =>
@@ -153,12 +191,12 @@ function renderForm(profile) {
       </fieldset>
 
       <fieldset class="gift-fieldset"><legend>Sending a gift?</legend>
-        <label class="check"><input type="checkbox" name="is_gift" value="1" /> <span>This is a gift: deliver it to someone else and leave the prices out of the parcel</span></label>
+        <label class="check"><input type="checkbox" name="is_gift" value="1" /> <span><span class="only-delivery">This is a gift: deliver it to someone else and leave the prices out of the parcel</span><span class="only-collect" hidden>This is a gift: leave the prices out of the package</span></span></label>
         <div class="gift-fields" hidden>
-          <p class="field-note">Enter their address above. Your receipt is emailed to you, not put in the parcel.</p>
+          <p class="field-note"><span class="only-delivery">Enter their address above. </span>Your receipt is emailed to you, not put in the <span class="only-delivery">parcel</span><span class="only-collect" hidden>package</span>.</p>
           <div class="form-grid">
             ${field('gift_recipient_name', "Recipient's name", 'maxlength="200" autocomplete="off"')}
-            ${field('gift_recipient_phone', "Recipient's phone, for the courier (optional)", 'type="tel" maxlength="40" autocomplete="off"')}
+            <div class="only-delivery">${field('gift_recipient_phone', "Recipient's phone, for the courier (optional)", 'type="tel" maxlength="40" autocomplete="off"')}</div>
           </div>
           <label class="field"><span>Gift message (optional, written on a Siaram card)</span><textarea name="gift_message" rows="3" maxlength="300"></textarea></label>
         </div>
@@ -175,14 +213,17 @@ function renderForm(profile) {
       <fieldset><legend>Payment</legend>
         <div class="pay-choice fulfilment-options" role="radiogroup" aria-label="How would you like to pay for your in-stock pieces?">
           <label class="pay-option"><input type="radio" name="payment_method" value="cash" checked />
-            <span><strong>Cash on delivery</strong><br /><span>Pay the driver in cash when your order arrives.</span></span></label>
+            <span><strong class="only-delivery">Cash on delivery</strong><strong class="only-collect" hidden>Cash at pick-up</strong><br /><span
+              class="only-delivery">Pay the driver in cash when your order arrives.</span><span class="only-collect" hidden>Pay in
+              cash when you pick up your order.</span></span></label>
           <label class="pay-option"><input type="radio" name="payment_method" value="whish" />
-            <span><strong>Pay online by card (Whish payment link)</strong><br /><span>We send you a Whish payment link; pay it by
-              debit or credit card, no Whish account needed. We send your order once it is paid. The delivery fee is still
-              paid in cash to the driver.</span></span></label>
+            <span><strong>Pay online by card (Whish payment link)</strong><br /><span>We send you a Whish payment link on WhatsApp;
+              pay it by debit or credit card, no Whish account needed. <span class="only-delivery">We send your order once it is
+              paid. The delivery fee is still paid in cash to the driver.</span><span class="only-collect" hidden>Your order is
+              ready to pick up once it is paid.</span></span></span></label>
         </div>
         <div class="pay-details" aria-live="polite"></div>
-        <p class="field-note">We never ask for card details on this website: card payments go through Whish. You get an order received email now. Tracking is available when your order is dispatched.</p>
+        <p class="field-note">We never ask for card details on this website: card payments go through Whish. You get an order received email now.<span class="only-delivery"> Tracking is available when your order is dispatched.</span></p>
       </fieldset>
 
       <fieldset class="checkout-confirm">
@@ -190,7 +231,7 @@ function renderForm(profile) {
         <div class="terms-summary">
           <p class="terms-summary-title">Delivery and returns</p>
           <ul>
-            <li>You pay the delivery fee. For international orders, you also pay customs clearance, import duties, taxes and any related fees.</li>
+            <li>If we deliver your order, you pay the delivery fee. Pick-up is free. For international orders, you also pay customs clearance, import duties, taxes and any related fees.</li>
             <li>If you return an eligible in-stock piece within 14 days because you no longer want it, you get a refund for the piece, but you pay all return costs, and the original delivery fee is not refunded. Made-to-order pieces are final sale.</li>
             <li>Earrings are final sale: for hygiene reasons, they cannot be returned or exchanged.</li>
             <li>If a piece arrives damaged, defective or incorrect, tell us, preferably within 48 hours, and we cover the return costs.</li>
@@ -227,6 +268,7 @@ function renderForm(profile) {
   form.elements.saved_address?.addEventListener('change', (e) =>
     fillAddress(state.addresses.find((a) => a.id === e.target.value)));
   form.elements.governorate.addEventListener('change', renderSummary);
+  form.querySelectorAll('[name=fulfilment]').forEach((r) => r.addEventListener('change', syncFulfilment));
   form.querySelectorAll('[name=payment_method]').forEach((r) => r.addEventListener('change', renderSummary));
   form.elements.is_gift.addEventListener('change', (e) => {
     const box = form.querySelector('.gift-fields');
@@ -236,7 +278,7 @@ function renderForm(profile) {
   });
   form.querySelector('.voucher-apply').addEventListener('click', applyVoucher);
   form.addEventListener('submit', submit);
-  renderSummary();
+  syncFulfilment();
 }
 
 async function applyVoucher() {
@@ -268,15 +310,19 @@ function showConfirmation(order) {
   const made = (order.items || []).filter((i) => i.made_to_order)
     .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
   const pay = split(Number(order.total), made, order.payment_method === 'whish');
+  const collect = order.fulfilment === 'collection';
   const toPay = Number(order.total) <= 0
     ? '<p>Your gift voucher covers this order, so there is nothing more to pay for your jewellery.</p>'
-    : `${pay.cash ? `<p>You'll pay <strong>${money(pay.cash + (order.delivery_fee == null ? 0 : Number(order.delivery_fee)))}</strong>
+    : `${pay.cash && collect ? `<p>You'll pay <strong>${money(pay.cash)}</strong> in cash when you pick up your order.</p>` : ''}
+       ${pay.cash && !collect ? `<p>You'll pay <strong>${money(pay.cash + (order.delivery_fee == null ? 0 : Number(order.delivery_fee)))}</strong>
          in cash to the driver when your order arrives${order.delivery_fee == null ? '' : `, including ${money(order.delivery_fee)} delivery`}.</p>` : ''}
-       ${pay.online ? `<p>We'll send you a Whish payment link for your in-stock pieces (<strong>${money(pay.online)}</strong>);
-         you can pay it by debit or credit card. We send your order once it is paid.</p>` : ''}
+       ${pay.online ? `<p>We'll send you a Whish payment link on WhatsApp for your in-stock pieces (<strong>${money(pay.online)}</strong>);
+         you can pay it by debit or credit card. ${collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</p>` : ''}
        ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish: we'll send you a
-         payment link, and production starts once it is paid. They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
-  const handover = `<p>${order.delivery_fee === null || order.delivery_fee === undefined
+         payment link on WhatsApp, and production starts once it is paid. They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
+  const handover = collect
+    ? '<p>Pick-up is free. When your order is ready, we\'ll message you on WhatsApp to arrange a time and send you the pick-up address.</p>'
+    : `<p>${order.delivery_fee === null || order.delivery_fee === undefined
         ? 'We\'ll confirm the delivery fee before dispatch; it is paid to the driver in cash.'
         : pay.cash ? '' : `You pay only the ${money(order.delivery_fee)} delivery fee in cash to the driver.`}</p>`;
   root.innerHTML = `<div class="order-done">
@@ -285,7 +331,7 @@ function showConfirmation(order) {
     <p class="order-ref">Your order reference is <strong>${escapeHtml(order.reference)}</strong></p>
     ${toPay}
     ${handover}
-    <p>We have received your order. Tracking is available when your order is dispatched.</p>
+    <p>We have received your order.${collect ? '' : ' Tracking is available when your order is dispatched.'}</p>
     <p>A confirmation has been sent to ${escapeHtml(order.email)}.</p>
     <a href="shop.html" class="btn btn-outline">Continue Shopping</a>
   </div>`;

@@ -124,7 +124,23 @@ select pg_temp.check((select (r->>'total')::numeric = 85 and (r->>'delivery_fee'
                              '00000000-0000-0000-0000-00000000000a')) t(r)),
   'delivery fee is recorded but paid to the courier, not added to the jewellery total');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-      '{"fulfilment":"collection"}'))$$, 'Collection is no longer available');
+      '{"fulfilment":"teleport"}'))$$, 'choose delivery or pick-up');
+-- Pick-up by appointment: free and needs no address. Setting it to ready claims the "ready to pick up" email once and
+-- never books the courier. (Rolled back, so the order numbers below stay as they were.)
+begin;
+select pg_temp.check((select r->>'fulfilment' = 'collection' and (r->>'delivery_fee')::numeric = 0 and r->>'payment_method' = 'cash'
+    from (select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"collection","city":"","street":""}'))) t(r)),
+  'a pick-up order needs no address and its pick-up is free');
+select pg_temp.check(not (select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders)),
+  'the ready-to-pick-up email waits until the order is ready');
+update orders set status = 'ready' where reference = (select max(reference) from orders);
+select pg_temp.check((select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders))
+                     and not (select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders))
+                     and not (select claim_courier_booking(id) from orders where reference = (select max(reference) from orders)),
+  'a pick-up order set to ready claims its email once and is never booked with the courier');
+select pg_temp.check(not auto_ready_order((select max(reference) from orders)), 'pick-up orders are not booked automatically');
+rollback;
 select pg_temp.check((select r->>'payment_method' = 'cash' and r->>'status' = 'received'
     from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]'))) t(r)),
   'website orders are cash and start as received, waiting for us to confirm them');
@@ -136,7 +152,7 @@ select pg_temp.check((select r->>'payment_method' = 'whish' and r->>'status' = '
   'a customer can choose to pay online by Whish payment link');
 rollback;
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-  '{"payment_method":"card"}'))$$, 'cash on delivery or a Whish payment link');
+  '{"payment_method":"card"}'))$$, 'choose cash or a Whish payment link');
 
 -- A repeated submission returns the first order instead of creating a second one.
 create temp table dup as select count(*) as n from orders;
