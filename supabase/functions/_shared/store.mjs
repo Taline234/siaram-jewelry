@@ -131,15 +131,18 @@ export async function sendEmail({ to, subject, html, replyTo, attachments, heade
 
 // Made-to-order pieces are paid by Whish before production; the rest in cash on delivery.
 // Voucher credit goes to the in-stock pieces first.
-// How a website order is paid: made-to-order pieces by Whish before production; in-stock pieces in cash on delivery, or by
+// How a website order is paid: made-to-order pieces by Whish (50% deposit, then 50% before delivery or pick-up); in-stock pieces in cash on delivery, or by
 // Whish payment link before dispatch when the customer chose to pay online (payment_method 'whish').
 export function paymentSplit(order) {
-  const made = (order.items || []).filter((i) => i.made_to_order)
+  const madePrice = (order.items || []).filter((i) => i.made_to_order)
     .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
   const total = Number(order.total);
-  const inStock = Math.max(total - made, 0);
+  const inStock = Math.max(total - madePrice, 0);
   const online = order.payment_method === 'whish' && (order.channel || 'Website') === 'Website';
-  return { cash: online ? 0 : inStock, whish: total - (online ? 0 : inStock), made: total - inStock, online: online ? inStock : 0 };
+  const made = total - inStock;
+  // Made-to-order pieces: a 50% deposit before production, and the rest before delivery or pick-up.
+  const deposit = Math.round(made * 50) / 100;
+  return { cash: online ? 0 : inStock, whish: total - (online ? 0 : inStock), made, online: online ? inStock : 0, deposit, rest: made - deposit };
 }
 
 // Metal, size and any different stone or pearl under each piece.
@@ -178,6 +181,18 @@ export function financeRowsHtml(order, today = new Date()) {
 const feeKnown = (order) => order.delivery_fee !== null && order.delivery_fee !== undefined;
 // Picked up by appointment (free), not delivered.
 export const isPickup = (order) => order.fulfilment === 'collection';
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December'];
+// The pick-up day and time the customer chose, e.g. 'Tuesday 8 December 2026 at 11:00 am'.
+export function pickupWhen(order) {
+  if (!order.pickup_date) return '';
+  // Written out by hand: locales differ on the comma after the weekday.
+  const d = new Date(`${String(order.pickup_date).slice(0, 10)}T12:00:00Z`);
+  const day = `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const h = Number(String(order.pickup_time || '').slice(0, 2));
+  return order.pickup_time ? `${day} at ${h > 12 ? h - 12 : h}:00 ${h < 12 ? 'am' : 'pm'}` : day;
+}
 
 // What the customer hands the driver: the in-stock jewellery still to pay plus the delivery fee.
 export function cashOnDelivery(order) {
@@ -186,14 +201,15 @@ export function cashOnDelivery(order) {
 
 // Delivery as its own line, then one total for the driver (and the Whish part, if any).
 function payRows(order) {
-  const { whish, made } = paymentSplit(order);
+  const { whish, made, deposit, rest, online } = paymentSplit(order);
   const row = (label, amount) => `<tr><td style="padding:8px 0;font-weight:bold">${label}</td><td align="right" style="padding:8px 0;font-weight:bold">${money(amount)}</td></tr>`;
   const pickup = isPickup(order);
   const delivery = pickup ? '<tr><td style="padding:6px 0">Pick-up</td><td align="right" style="padding:6px 0">Free</td></tr>'
     : `<tr><td style="padding:6px 0">Delivery</td><td align="right" style="padding:6px 0">${feeKnown(order)
     ? money(order.delivery_fee) : 'Confirmed before dispatch'}</td></tr>`;
   const cashLabel = pickup ? 'Total to pay in cash at pick-up' : `Total to pay in cash on delivery${feeKnown(order) ? '' : ' (plus delivery)'}`;
-  return `${delivery}${!pickup || cashOnDelivery(order) || !whish ? row(cashLabel, cashOnDelivery(order)) : ''}${whish ? row(made ? 'To pay by Whish before production' : 'To pay by Whish payment link', whish) : ''}`;
+  return `${delivery}${!pickup || cashOnDelivery(order) || !whish ? row(cashLabel, cashOnDelivery(order)) : ''}${made ? row('50% deposit by Whish before production', deposit) + row(`By Whish before ${pickup ? 'pick-up' : 'delivery'}`, rest + online)
+    : whish ? row('To pay by Whish payment link', whish) : ''}`;
 }
 
 // The shop's copy also shows each piece's SKU, to match the finance workbook.
@@ -214,7 +230,7 @@ ${voucher}
 ${payRows(order)}
 </table>
 ${isPickup(order)
-    ? `<p style="font-size:15px;line-height:1.6;margin:0 0 6px"><strong>Pick-up:</strong> free, by appointment${order.is_gift && order.gift_recipient_name ? ` (a gift for ${escapeHtml(order.gift_recipient_name)})` : ''}</p>`
+    ? `<p style="font-size:15px;line-height:1.6;margin:0 0 6px"><strong>Pick-up:</strong> free${pickupWhen(order) ? `, ${escapeHtml(pickupWhen(order))}` : ', by appointment'}${order.is_gift && order.gift_recipient_name ? ` (a gift for ${escapeHtml(order.gift_recipient_name)})` : ''}</p>`
     : `<p style="font-size:15px;line-height:1.6;margin:0 0 6px"><strong>Deliver to:</strong> ${escapeHtml(order.is_gift && order.gift_recipient_name ? order.gift_recipient_name : order.customer_name)}, ${address}${order.is_gift && order.gift_recipient_phone ? ` (${escapeHtml(order.gift_recipient_phone)})` : ''}</p>`}
 ${order.is_gift ? `<p style="font-size:15px;line-height:1.6;margin:0 0 6px"><strong>Gift:</strong> no prices in the ${isPickup(order) ? 'package' : 'parcel'}${order.gift_message ? `; message card: &ldquo;${escapeHtml(order.gift_message)}&rdquo;` : ''}</p>` : ''}
 <p style="font-size:15px;line-height:1.6;margin:0 0 6px"><strong>Phone:</strong> ${escapeHtml(order.phone)} &nbsp; <strong>Email:</strong> ${escapeHtml(order.email)}</p>
@@ -223,17 +239,18 @@ ${order.notes ? `<p style="font-size:15px;line-height:1.6;margin:0"><strong>Note
 }
 
 export function paymentInstructionsHtml(order) {
-  const { cash, whish, made, online } = paymentSplit(order);
+  const { cash, whish, made, online, deposit, rest } = paymentSplit(order);
+  const madeLine = (when) => p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish in two parts: we will
+send you a payment link on WhatsApp for the 50% deposit (<strong>${money(deposit)}</strong>), and production starts once it is
+paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment link before ${when}. They take 3–4 weeks and are final sale.`);
   const p = (html) => `<p style="font-size:15px;line-height:1.6">${html}</p>`;
   if (isPickup(order)) {
     return (cash ? p(`You will pay <strong>${money(cash)}</strong> in cash when you pick up your order.`) : '')
       + (!whish && !cash ? p('Your gift voucher covers this order.') : '')
       + (online ? p(`You chose to pay online: we will send you a Whish payment link on WhatsApp for <strong>${money(online)}</strong>
 for your in-stock pieces. You can pay it by debit or credit card, without a Whish account. Your order is ready to pick up once it is paid.`) : '')
-      + (made ? p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish: we will send you a payment
-link on WhatsApp, and production starts once it is paid. They take 3–4 weeks and are final sale. You pick up the whole order
-together when it is ready.`) : '')
-      + p('Pick-up is free. When your order is ready, we will message you on WhatsApp to arrange a time and send you the pick-up address.');
+      + (made ? madeLine('you pick up your order') + p('You pick up the whole order together when it is ready.') : '')
+      + p(`Pick-up is free${pickupWhen(order) ? `, on <strong>${escapeHtml(pickupWhen(order))}</strong>` : ''}. We will message you on WhatsApp to confirm your time and send you the pick-up address.`);
   }
   const fee = feeKnown(order) ? Number(order.delivery_fee) : null;
   const toDriver = cashOnDelivery(order);
@@ -247,9 +264,7 @@ Tracking is available when your order is dispatched.`)
   return (toDriver > 0 || !whish ? cashLine : '')
     + (online ? p(`You chose to pay online: we will send you a Whish payment link on WhatsApp for <strong>${money(online)}</strong> for
 your in-stock pieces. You can pay it by debit or credit card, without a Whish account. We send your order once it is paid.`) : '')
-    + (made ? p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish: we will send you a payment
-link on WhatsApp, and production starts once it is paid. They take 3–4 weeks and are final sale. Everything is delivered together
-when the whole order is ready.`) : '');
+    + (made ? madeLine('we deliver your order') + p('Everything is delivered together when the whole order is ready.') : '');
 }
 
 // The shop owner's accounts (signed in and confirmed), who get the Workbook and Record a Sale tabs.

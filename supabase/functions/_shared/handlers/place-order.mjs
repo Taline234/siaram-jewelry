@@ -1,12 +1,12 @@
 // POST /functions/v1/place-order — validates and saves an order, then emails the shop and the customer.
 import {
-  CustomerError, configured, emailLayout, env, escapeHtml, financeRowsHtml, isPickup, json, orderSummaryHtml, readJson,
+  CustomerError, configured, emailLayout, env, escapeHtml, financeRowsHtml, isPickup, json, orderSummaryHtml, pickupWhen, readJson,
   paymentInstructionsHtml, paymentSplit, rpc, sendEmail, userFromRequest,
 } from '../store.mjs';
 import { careWarrantyPdf, receiptPdf } from '../documents.mjs';
 
 const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'submission_id',
-  'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact'];
+  'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact', 'pickup_date', 'pickup_time'];
 
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -70,7 +70,7 @@ export default async (req) => {
             ${pickup
               ? ((saved.items || []).some((i) => i.made_to_order)
                 ? 'Pieces made for you take about 3&ndash;4 weeks; you pick up the whole order together when it is ready.'
-                : 'We will message you on WhatsApp when it is ready to pick up.')
+                : 'We will message you on WhatsApp to confirm your pick-up time.')
               : (saved.items || []).some((i) => i.made_to_order)
                 ? 'Pieces made for you arrive in about 3&ndash;4 weeks; anything in stock in 2&ndash;4 business days.'
                 : 'It should reach you within 2&ndash;4 business days.'}</p>
@@ -84,12 +84,14 @@ export default async (req) => {
         subject: `New order ${saved.reference} — ${howPaid} (${saved.customer_name})`,
         html: emailLayout(`New order ${saved.reference}`,
           `${pickup ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pick-up:</strong> the customer collects
-            this order from you by appointment (free, no courier).</p>` : ''}${saved.is_gift ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Gift order:</strong> ${pickup
+            this order from you (free, no courier)${pickupWhen(saved) ? ` on <strong>${escapeHtml(pickupWhen(saved))}</strong>` : ''}.
+            Confirm the time with them on WhatsApp and send them the pick-up address.</p>` : ''}${saved.is_gift ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Gift order:</strong> ${pickup
             ? `for ${escapeHtml(saved.gift_recipient_name || '')}` : `deliver to
             ${escapeHtml(saved.gift_recipient_name || '')}${saved.gift_recipient_phone ? ` (${escapeHtml(saved.gift_recipient_phone)})` : ''}`},
             leave every price out of the ${pickup ? 'package' : 'parcel'}${saved.gift_message ? ' and add the message card' : ''}.</p>` : ''}${pay.online ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pay online:</strong> send the customer a Whish
             payment link on WhatsApp for $${pay.online.toFixed(2)} (their in-stock pieces). Once it is paid, ${ready}${pickup ? '' : '; the driver then collects only the delivery fee'}.</p>` : ''}${pay.made ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Made to order:</strong> send the customer a Whish
-            payment link on WhatsApp for $${pay.made.toFixed(2)}, and order production once it is paid.</p>` : ''}
+            payment link on WhatsApp for the 50% deposit, $${pay.deposit.toFixed(2)}, and order production once it is paid. When it
+            is ready, send a second link for the remaining $${pay.rest.toFixed(2)}, before ${pickup ? 'pick-up' : 'delivery'}.</p>` : ''}
            <p style="font-size:15px;line-height:1.6">Payment: ${howPaid}${pay.cash ? (pickup ? ' (cash at pick-up)' : ' (cash on delivery)') : ''}.
             ${autoShip ? 'Everything is in stock, so it is being booked with Wakilni now: you will get the label in a minute. Pack it for pickup.'
               : pay.made ? `Status: received. When the made-to-order pieces are finished and packed, ${ready}.`

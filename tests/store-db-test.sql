@@ -127,11 +127,29 @@ select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{
       '{"fulfilment":"teleport"}'))$$, 'choose delivery or pick-up');
 -- Pick-up by appointment: free and needs no address. Setting it to ready claims the "ready to pick up" email once and
 -- never books the courier. (Rolled back, so the order numbers below stay as they were.)
+-- The next weekday (and a Saturday) after today, Lebanon time, for the pick-up checks.
+create or replace function pg_temp.pickup(p_isodow_ok boolean, p_from int default 1, p_time text default '11:00') returns jsonb
+language sql as $$
+  select jsonb_build_object('fulfilment', 'collection', 'city', '', 'street', '', 'pickup_time', p_time, 'pickup_date',
+    (select d::date from generate_series((now() at time zone 'Asia/Beirut')::date + p_from,
+                                         (now() at time zone 'Asia/Beirut')::date + p_from + 9, interval '1 day') d
+      where (extract(isodow from d) <= 5) = p_isodow_ok limit 1)) $$;
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"collection"}'))$$, 'choose a pick-up date');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(false)))$$, 'Monday to Friday');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 0)))$$, 'from tomorrow');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 1, '18:00')))$$, 'choose a pick-up time');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54","metal":"rose"}]',
+      pg_temp.pickup(true)))$$, 'made to order take 3 to 4 weeks');
 begin;
 select pg_temp.check((select r->>'fulfilment' = 'collection' and (r->>'delivery_fee')::numeric = 0 and r->>'payment_method' = 'cash'
+                             and r->>'pickup_time' = '11:00' and (r->>'pickup_date')::date = (pg_temp.pickup(true, 29)->>'pickup_date')::date
     from (select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-      '{"fulfilment":"collection","city":"","street":""}'))) t(r)),
-  'a pick-up order needs no address and its pick-up is free');
+      pg_temp.pickup(true, 29)))) t(r)),
+  'a pick-up order needs no address, its pick-up is free, and it keeps the chosen day and time');
 select pg_temp.check(not (select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders)),
   'the ready-to-pick-up email waits until the order is ready');
 update orders set status = 'ready' where reference = (select max(reference) from orders);

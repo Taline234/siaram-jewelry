@@ -86,7 +86,7 @@ export function availabilityHtml(stock, item) {
   const few = have > 0
     ? ` <span class="availability-note">Only ${have} in stock: choose ${have} to receive ${have === 1 ? 'it' : 'them'} in 2&ndash;4 business days.</span>`
     : '';
-  return `<span class="availability made-to-order">Made to order &middot; ready in 3&ndash;4 weeks, paid by Whish, final sale</span>${few}`;
+  return `<span class="availability made-to-order">Made to order &middot; ready in 3&ndash;4 weeks, 50% deposit by Whish, final sale</span>${few}`;
 }
 
 // ---------------------------------------------------------------- cart

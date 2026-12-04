@@ -445,7 +445,7 @@ MTO_DIALOG = """          <dialog class="size-guide mto-dialog" id="alt-stone-di
             <div id="alt-stone-text">
               <p>With <strong class="alt-stone-choice">a different stone</strong>, this piece is made to order for you. Please allow 3 to 4 weeks.</p>
               <p class="size-guide-note">We will contact you to confirm the stone, its availability and the price before anything is made.
-                Made-to-order pieces are paid in full by Whish payment link before production and are final sale.</p>
+                Made-to-order pieces are paid by Whish payment link: a 50% deposit before production and 50% before delivery or pick-up. They are final sale.</p>
             </div>
             <div class="mto-actions">
               <button type="button" class="btn btn-primary mto-ok">Confirm</button>
@@ -510,10 +510,10 @@ def options_html(p):
 {metals}
             </div>
           </fieldset>
-{size}{necklace_guide}{alt_stone_html(p)}          <p class="made-to-order-note" data-metal-note="yellow">If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks. In-stock pieces are paid in cash on delivery.</p>
+{size}{necklace_guide}{alt_stone_html(p)}          <p class="made-to-order-note" data-metal-note="yellow">If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks. In-stock pieces are paid in cash on delivery or at pick-up, or online.</p>
           <p class="made-to-order-note" data-metal-note="other" hidden>18k rose and white gold are made to order: allow 3 to 4 weeks.</p>
-          <p class="made-to-order-terms">Made-to-order pieces, including any piece with a different stone or pearl, are paid in full by
-            Whish payment link before production and are final sale. A different stone or pearl is confirmed with you first.</p>
+          <p class="made-to-order-terms">Made-to-order pieces, including any piece with a different stone or pearl, are paid by Whish
+            payment link: a 50% deposit before production and 50% before delivery or pick-up. They are final sale. A different stone or pearl is confirmed with you first.</p>
         </div>
 """
 

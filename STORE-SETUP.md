@@ -133,7 +133,8 @@ Order emails, Supabase and the order functions keep working. Google is told the 
    care and warranty card attached (both drawn after the "Siaram Invoice" Canva template).
 2. New orders start as `received`, and the customer has already had an "order received" email.
    If the order has a made-to-order piece (rose or white gold, or out of stock), send the customer a
-   Whish payment link for it and start production once it clears. Then open **Supabase → Table
+   Whish payment link on WhatsApp for the 50% deposit (the amount is in the email) and start production once it clears;
+   when it is ready, send a second link for the remaining 50% before delivery or pick-up. Then open **Supabase → Table
    Editor → orders** and set the status to `preparing` (or `cancelled` if it cannot go ahead).
 3. **Everything in stock:** the order is booked with Wakilni automatically, straight after the order emails, as cash
    on delivery for the order total plus the delivery fee. You get an email with the tracking number and the parcel label
@@ -148,8 +149,9 @@ Order emails, Supabase and the order functions keep working. Google is told the 
 5. To cancel an order, set **status** to `cancelled`: the pieces go back into stock and the Wakilni booking is cancelled
    too (if Wakilni no longer allows it, you get an email asking you to cancel it with them).
 6. **Pick-up orders** are never booked with Wakilni. When the order is packed (and any Whish payment has arrived), set
-   **status** to `ready`: the customer is emailed that it is ready to pick up, with the cash to bring. Message them on
-   WhatsApp to arrange a time, and set `delivered` once they have picked it up.
+   **status** to `ready`: the customer is emailed that it is ready to pick up, with the cash to bring. The day and time
+   they chose are in the order email (and the **pickup_date** / **pickup_time** columns): confirm it with them on WhatsApp
+   with the address, and set `delivered` once they have picked it up.
 7. **Custom and personalised pieces:** send a Whish payment link on WhatsApp for the 50% deposit once the customer
    approves the design (they have 48 hours), and submit it for production once it clears. When the piece is ready, send
    a second link for the remaining 50%, then deliver it or arrange the pick-up once that clears.

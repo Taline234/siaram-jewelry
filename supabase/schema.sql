@@ -685,6 +685,10 @@ alter table public.orders add column if not exists discount_percent numeric(5,2)
   check (discount_percent >= 0 and discount_percent <= 100);
 alter table public.orders add column if not exists discount_amount numeric(10,2) not null default 0;
 
+-- Pick-up orders: the date and time the customer chose (business days, 9 am to 5 pm, Lebanon time; confirmed on WhatsApp).
+alter table public.orders add column if not exists pickup_date date;
+alter table public.orders add column if not exists pickup_time text;
+
 -- What the website and the order emails get back about an order.
 create or replace function public.order_summary(p_order_id uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -697,6 +701,7 @@ language sql stable security definer set search_path = public as $$
       'discount_percent', o.discount_percent, 'discount_amount', o.discount_amount,
       'tracking_number', o.tracking_number, 'preferred_contact', o.preferred_contact, 'courier_tracking_url', o.courier_tracking_url, 'is_gift', o.is_gift, 'gift_recipient_name', o.gift_recipient_name,
       'gift_recipient_phone', o.gift_recipient_phone, 'gift_message', o.gift_message,
+      'pickup_date', o.pickup_date, 'pickup_time', o.pickup_time,
       'items', (select jsonb_agg(jsonb_build_object('sku', i.sku, 'name', i.name, 'unit_price', i.unit_price,
                                                     'quantity', i.quantity, 'metal', i.metal, 'size', i.size,
                                                     'stone', i.stone, 'made_to_order', i.made_to_order)
@@ -727,6 +732,8 @@ declare
   v_collect   boolean := coalesce(p->>'fulfilment', 'delivery') = 'collection';
   v_existing  uuid;
   v_in_stock  boolean;
+  v_today     date := (now() at time zone 'Asia/Beirut')::date;
+  v_pickup    date;
 begin
   -- A repeated submission (double click, retry after a dropped connection) returns the order already placed.
   if coalesce(p->>'submission_id', '') <> '' then
@@ -763,6 +770,24 @@ begin
     raise exception 'Please enter a valid email address.' using errcode = 'P0001';
   end if;
 
+  -- Pick-up: a business day (Monday to Friday) from tomorrow and within 90 days, at a time from 9 am to 4 pm.
+  if v_collect then
+    begin
+      v_pickup := (p->>'pickup_date')::date;
+    exception when others then
+      v_pickup := null;
+    end;
+    if v_pickup is null then
+      raise exception 'Please choose a pick-up date.' using errcode = 'P0001';
+    end if;
+    if v_pickup <= v_today or v_pickup > v_today + 90 or extract(isodow from v_pickup) > 5 then
+      raise exception 'Please choose a pick-up date from Monday to Friday, from tomorrow onwards.' using errcode = 'P0001';
+    end if;
+    if coalesce(p->>'pickup_time', '') not in ('09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00') then
+      raise exception 'Please choose a pick-up time.' using errcode = 'P0001';
+    end if;
+  end if;
+
   -- Collection by appointment is free and needs no address.
   if not v_collect then
     select * into v_area from public.delivery_areas where governorate = p->>'governorate';
@@ -786,7 +811,8 @@ begin
   insert into public.orders (reference, user_id, customer_name, email, phone, fulfilment, governorate, city, street,
                              building, floor, notes, subtotal, delivery_fee, total, age_confirmed,
                              payment_method, status, terms_accepted_at, submission_id,
-                             is_gift, gift_recipient_name, gift_recipient_phone, gift_message, preferred_contact)
+                             is_gift, gift_recipient_name, gift_recipient_phone, gift_message, preferred_contact,
+                             pickup_date, pickup_time)
   values (v_ref, p_user_id, trim(p->>'customer_name'), lower(trim(p->>'email')), trim(p->>'phone'),
           case when v_collect then 'collection' else 'delivery' end,
           v_area.governorate, nullif(trim(p->>'city'), ''), nullif(trim(p->>'street'), ''),
@@ -798,7 +824,8 @@ begin
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_name'), 200), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_phone'), 40), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_message'), 300), '') end,
-          case when p->>'preferred_contact' in ('Call', 'Text message', 'WhatsApp', 'Email') then p->>'preferred_contact' end)
+          case when p->>'preferred_contact' in ('Call', 'Text message', 'WhatsApp', 'Email') then p->>'preferred_contact' end,
+          case when v_collect then v_pickup end, case when v_collect then p->>'pickup_time' end)
   returning id into v_order_id;
 
   for v_item in select * from jsonb_array_elements(p->'items') loop
@@ -861,6 +888,13 @@ begin
     insert into public.voucher_redemptions (voucher_code, order_id, amount)
     values (v_voucher.code, v_order_id, v_discount);
     v_total := v_total - v_discount;
+  end if;
+
+  -- Pieces made to order take 3-4 weeks: a pick-up must be at least 4 weeks away.
+  if v_collect and v_pickup < v_today + 28
+     and exists (select 1 from public.order_items where order_id = v_order_id and made_to_order) then
+    raise exception 'Pieces made to order take 3 to 4 weeks: please choose a pick-up date from %.',
+      to_char(v_today + 28, 'FMDD FMMonth YYYY') using errcode = 'P0001';
   end if;
 
   update public.orders

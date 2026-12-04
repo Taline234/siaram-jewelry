@@ -3,7 +3,7 @@
 // Emails the customer that the order is on its way, or ready to pick up, once per order. Only the database knows
 // the secret it must send.
 import {
-  cashOnDelivery, configured, emailLayout, escapeHtml, isPickup, json, money, orderSummaryHtml, readJson, rpc, sendEmail,
+  cashOnDelivery, configured, emailLayout, escapeHtml, isPickup, json, money, orderSummaryHtml, pickupWhen, readJson, rpc, sendEmail,
 } from '../store.mjs';
 
 export default async (req) => {
@@ -23,8 +23,9 @@ export default async (req) => {
       to: order.email,
       subject: `Your Siaram order ${order.reference} is ready to pick up`,
       html: emailLayout(`Your order is ready, ${order.customer_name.split(' ')[0]}!`,
-        `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> is ready to pick up.
-         We will message you on WhatsApp to arrange a time and send you the pick-up address.</p>
+        `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> is ready to pick up${
+           pickupWhen(order) ? ` on <strong>${escapeHtml(pickupWhen(order))}</strong>, or at the time we agreed with you` : ''}.
+         We will message you on WhatsApp to confirm and send you the pick-up address.</p>
          <p style="font-size:15px;line-height:1.6">${cash > 0 ? `Please bring <strong>${money(cash)}</strong> in cash.`
            : 'There is nothing more to pay.'}</p>${orderSummaryHtml(order)}`),
     });

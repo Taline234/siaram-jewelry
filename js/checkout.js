@@ -14,6 +14,30 @@ const field = (name, label, attrs = '') => `<label class="field"><span>${label}<
 // Pick-up (fulfilment 'collection') is free and needs no address.
 const collecting = () => root.querySelector('[name=fulfilment]:checked')?.value === 'collection';
 
+// Pick-up dates: business days (Monday to Friday) from tomorrow, or from 4 weeks ahead when a piece is made to order
+// (place_order checks the same), and times within business hours (9 am to 5 pm, Lebanon time).
+const PICKUP_TIMES = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+const timeLabel = (t) => { const h = Number(t.slice(0, 2)); return `${h > 12 ? h - 12 : h}:00 ${h < 12 ? 'am' : 'pm'}`; };
+// '2026-12-08' + '11:00' -> 'Tuesday 8 December at 11:00 am'
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayLabel = (d) => `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+const pickupLabel = (o) => `${dayLabel(new Date(`${o.pickup_date}T12:00:00`))}${o.pickup_time ? ` at ${timeLabel(o.pickup_time)}` : ''}`;
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function pickupDates(madeToOrder) {
+  const day = new Date();
+  day.setHours(12, 0, 0, 0);
+  day.setDate(day.getDate() + (madeToOrder ? 28 : 1));
+  const dates = [];
+  while (dates.length < 30) {
+    if (day.getDay() !== 0 && day.getDay() !== 6) {
+      dates.push([isoDate(day), dayLabel(day)]);
+    }
+    day.setDate(day.getDate() + 1);
+  }
+  return dates;
+}
+
 function totals() {
   const cart = getCart();
   const subtotal = cart.reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
@@ -31,13 +55,16 @@ function totals() {
 
 // Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash (on delivery or at pick-up), or,
 // when the customer chooses to pay online, by Whish payment link before dispatch or pick-up. Voucher credit goes to the in-stock pieces first.
+// Made-to-order pieces: a 50% deposit before production, and the rest before delivery or pick-up.
 function split(total, madeToOrder, online) {
   const inStock = Math.max(total - madeToOrder, 0);
-  return { inStock, cash: online ? 0 : inStock, online: online ? inStock : 0, made: total - inStock,
+  const made = total - inStock;
+  const deposit = Math.round(made * 50) / 100;
+  return { inStock, cash: online ? 0 : inStock, online: online ? inStock : 0, made, deposit, rest: made - deposit,
            whish: total - (online ? 0 : inStock) };
 }
 
-// How this basket is paid: in-stock pieces in cash (on delivery or at pick-up), made-to-order pieces in full by Whish payment
+// How this basket is paid: in-stock pieces in cash (on delivery or at pick-up), made-to-order pieces 50% deposit + 50% by Whish payment
 // link before production, delivery always in cash to the driver, and voucher credit off the jewellery (in-stock first).
 function renderPayment(t, feeKnown, toDriver) {
   const box = root.querySelector('.pay-details');
@@ -53,9 +80,11 @@ function renderPayment(t, feeKnown, toDriver) {
       ${t.collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</span></span></p>`);
   }
   if (t.made) {
-    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before production: ${money(t.made)}</strong><br /><span>For the
-      pieces made to order (rose or white gold, or out of stock). We send you the link after you order and start making them
-      once it is paid. Made-to-order pieces cannot be cancelled once ordered and are final sale.</span></span></p>`);
+    parts.push(`<p class="pay-option"><span><strong>50% deposit by Whish, before production: ${money(t.deposit)}</strong><br /><span>For the
+      pieces made to order (rose or white gold, or out of stock). We send you the Whish payment link on WhatsApp after you
+      order and start making them once it is paid. The remaining 50% (${money(t.rest)}) is paid by Whish payment link before
+      ${t.collect ? 'you pick up your order' : 'we deliver your order'}. Made-to-order pieces cannot be cancelled once the
+      deposit is paid and are final sale.</span></span></p>`);
   }
   const jewelleryCash = t.cash ? `${money(t.cash)} for your in-stock jewellery and ` : '';
   if (t.collect) {
@@ -93,7 +122,9 @@ function renderSummary() {
     ${t.discount ? `<div class="summary-row"><span>Gift voucher</span><span>&minus;${money(t.discount)}</span></div>` : ''}
     <div class="summary-row"><span>${t.collect ? 'Pick-up' : 'Delivery'}</span><span>${delivery}</span></div>
     ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>${cashLabel}</span><span>${money(toDriver)}</span></div>` : ''}
-    ${t.whish ? `<div class="summary-row summary-total"><span>${t.made ? 'To pay by Whish before production' : 'To pay by Whish payment link'}</span><span>${money(t.whish)}</span></div>` : ''}
+    ${t.made ? `<div class="summary-row summary-total"><span>50% deposit by Whish before production</span><span>${money(t.deposit)}</span></div>
+      <div class="summary-row summary-total"><span>By Whish before ${t.collect ? 'pick-up' : 'delivery'}</span><span>${money(t.rest + t.online)}</span></div>`
+      : t.whish ? `<div class="summary-row summary-total"><span>To pay by Whish payment link</span><span>${money(t.whish)}</span></div>` : ''}
     ${note ? `<p class="summary-note">${note}</p>` : ''}`;
   renderPayment(t, feeKnown, toDriver);
 }
@@ -106,6 +137,7 @@ function syncFulfilment() {
   address.disabled = collect;
   root.querySelectorAll('.only-delivery').forEach((el) => { el.hidden = collect; });
   root.querySelectorAll('.only-collect').forEach((el) => { el.hidden = !collect; });
+  root.querySelector('.pickup-fields').disabled = !collect;
   renderSummary();
 }
 
@@ -123,6 +155,7 @@ function renderForm(profile) {
   const open = state.areas.filter((a) => a.accepts_orders);
   const closed = state.areas.filter((a) => !a.accepts_orders).map((a) => a.governorate);
   const preferred = state.addresses.find((a) => a.is_default) || state.addresses[0];
+  const made = getCart().some((i) => !inStock(state.stock, i));
 
   root.innerHTML = `<form class="checkout-layout" novalidate>
     <div class="checkout-main">
@@ -161,9 +194,22 @@ function renderForm(profile) {
             <span><strong>Delivery by courier</strong><br /><span>Within Lebanon, by Wakilni. The delivery fee is paid to the
               driver in cash.</span></span></label>
           <label class="pay-option"><input type="radio" name="fulfilment" value="collection" />
-            <span><strong>Pick up (free)</strong><br /><span>Collect your order from us by appointment. When it is ready, we
-              message you on WhatsApp to arrange a time and send you the pick-up address.</span></span></label>
+            <span><strong>Pick up (free)</strong><br /><span>Collect your order from us on the day and at the time you choose. We
+              message you on WhatsApp to confirm your time and send you the pick-up address.</span></span></label>
         </div>
+        <fieldset class="pickup-fields contact-pref only-collect" hidden disabled>
+          <legend>When would you like to pick it up?</legend>
+          <div class="form-grid">
+            <label class="field"><span>Date</span><select name="pickup_date" required>
+              <option value="">Choose&hellip;</option>
+              ${pickupDates(made).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+            <label class="field"><span>Time</span><select name="pickup_time" required>
+              <option value="">Choose&hellip;</option>
+              ${PICKUP_TIMES.map((t) => `<option value="${t}">${timeLabel(t)}</option>`).join('')}</select></label>
+          </div>
+          <p class="field-note">Monday to Friday, 9 am to 5 pm.${made ? ' Pieces made to order take 3&ndash;4 weeks, so the first dates are 4 weeks away.' : ''}
+            We confirm your time on WhatsApp; if it doesn't suit us, we suggest another.</p>
+        </fieldset>
       </fieldset>
 
       <fieldset class="delivery-fieldset"><legend>Delivery address</legend>
@@ -318,10 +364,12 @@ function showConfirmation(order) {
          in cash to the driver when your order arrives${order.delivery_fee == null ? '' : `, including ${money(order.delivery_fee)} delivery`}.</p>` : ''}
        ${pay.online ? `<p>We'll send you a Whish payment link on WhatsApp for your in-stock pieces (<strong>${money(pay.online)}</strong>);
          you can pay it by debit or credit card. ${collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</p>` : ''}
-       ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish: we'll send you a
-         payment link on WhatsApp, and production starts once it is paid. They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
+       ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish in two parts: we'll send
+         you a payment link on WhatsApp for the 50% deposit (<strong>${money(pay.deposit)}</strong>), and production starts once
+         it is paid. The remaining <strong>${money(pay.rest)}</strong> is paid by Whish payment link before ${collect ? 'you pick up your order' : 'we deliver your order'}.
+         They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
   const handover = collect
-    ? '<p>Pick-up is free. When your order is ready, we\'ll message you on WhatsApp to arrange a time and send you the pick-up address.</p>'
+    ? `<p>Pick-up is free${order.pickup_date ? `, on <strong>${escapeHtml(pickupLabel(order))}</strong>` : ''}. We'll message you on WhatsApp to confirm your time and send you the pick-up address.</p>`
     : `<p>${order.delivery_fee === null || order.delivery_fee === undefined
         ? 'We\'ll confirm the delivery fee before dispatch; it is paid to the driver in cash.'
         : pay.cash ? '' : `You pay only the ${money(order.delivery_fee)} delivery fee in cash to the driver.`}</p>`;
