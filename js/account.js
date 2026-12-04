@@ -10,6 +10,8 @@ const STATUS = {
   received: 'Order received', awaiting_payment: 'Awaiting payment', paid: 'Paid', preparing: 'Being prepared', ready: 'Ready for pickup by the courier',
   dispatched: 'On its way', delivered: 'Delivered', cancelled: 'Cancelled',
 };
+// Pick-up orders: no courier.
+const PICKUP_STATUS = { ready: 'Ready to pick up', delivered: 'Picked up' };
 
 const field = (name, label, attrs = '') => `<label class="field"><span>${label}</span><input name="${name}" ${attrs} /></label>`;
 // Birthday as day, month, year (not the browser's month/day/year date box). The three choices fill a hidden
@@ -230,7 +232,7 @@ async function renderAccount() {
 
 async function renderOrders(panel) {
   const { data: orders } = await client.from('orders')
-    .select('reference, created_at, status, total, tracking_number, courier_tracking_url, order_items(name, quantity)')
+    .select('reference, created_at, status, fulfilment, total, tracking_number, courier_tracking_url, order_items(name, quantity)')
     .order('created_at', { ascending: false });
   if (!orders || !orders.length) {
     panel.innerHTML = '<div class="store-empty"><p>You haven\'t placed any orders yet.</p><a href="shop.html" class="btn btn-outline">Shop the Collection</a></div>';
@@ -240,7 +242,7 @@ async function renderOrders(panel) {
     <div><strong>${escapeHtml(o.reference)}</strong>
       <span class="field-note">${new Date(o.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
     <div>${o.order_items.map((i) => `${escapeHtml(i.name)} &times; ${i.quantity}`).join('<br />')}</div>
-    <div><span class="status-pill status-${o.status}">${STATUS[o.status] || o.status}</span>
+    <div><span class="status-pill status-${o.status}">${o.fulfilment === 'collection' ? PICKUP_STATUS[o.status] || STATUS[o.status] || o.status : STATUS[o.status] || o.status}</span>
       ${o.courier_tracking_url && /^https:\/\//.test(o.courier_tracking_url) && ['ready', 'dispatched'].includes(o.status)
         ? `<br /><a href="${escapeHtml(o.courier_tracking_url)}" target="_blank" rel="noopener">Track your parcel</a>` : ''}</div>
     <div class="order-total">${money(o.total)}</div></div>`).join('');

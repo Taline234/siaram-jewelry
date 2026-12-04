@@ -31,7 +31,7 @@ alter table public.products add column if not exists image text;
 insert into public.products (slug, name, category, image, price) values
   ('horseshoe-necklace', 'Fortune Necklace', 'Necklaces', 'images/products/horseshoe-necklace-1.jpg', 475),
   ('horseshoe-necklace-black-stone', 'Midnight Horseshoe Necklace', 'Necklaces', 'images/products/horseshoe-necklace-black-stone-1.jpg', 500),
-  ('horseshoe-bracelet', 'Midnight Horseshoe Bracelet', 'Bracelets', 'images/products/horseshoe-bracelet-1.jpg', 320),
+  ('horseshoe-bracelet', 'Midnight Horseshoe Bracelet', 'Bracelets', 'images/products/horseshoe-bracelet-1.jpg', 350),
   ('horseshoe-ring', 'Fortune Ring', 'Rings', 'images/products/horseshoe-ring-1.jpg', 310),
   ('horseshoe-chain-earrings', 'Midnight Horseshoe Earring', 'Earrings', 'images/products/horseshoe-chain-earrings-1.jpg', 435),
   ('horse-eye-ring', 'Regard Ring', 'Rings', 'images/products/horse-eye-ring-1.jpg', 575),
@@ -151,6 +151,14 @@ begin
     ('sun-ring', 570)
       ) as v(slug, price)
      where p.slug = v.slug;
+  end if;
+end $$;
+-- The Midnight Horseshoe Bracelet at $350 (owner, 30 November 2026). Applied once.
+do $$
+begin
+  insert into private.applied_updates (name) values ('midnight-bracelet-350') on conflict (name) do nothing;
+  if found then
+    update public.products set price = 350 where slug = 'horseshoe-bracelet';
   end if;
 end $$;
 
@@ -362,7 +370,7 @@ create table if not exists public.orders (
   email           text not null,
   phone           text not null,
   fulfilment      text not null default 'delivery' check (fulfilment in ('delivery', 'collection')),
-  governorate     text,            -- empty for collection by appointment
+  governorate     text,            -- empty for pick-up by appointment ('collection')
   city            text,
   street          text,
   building        text,
@@ -388,7 +396,7 @@ alter table public.orders add column if not exists is_gift boolean not null defa
 alter table public.orders add column if not exists gift_recipient_name text;
 alter table public.orders add column if not exists gift_recipient_phone text;
 alter table public.orders add column if not exists gift_message text;
--- How the customer pays: 'whish' before production, or 'cash' to the courier on delivery. Older orders may be collections.
+-- How the customer pays: 'whish' (payment link), or 'cash' to the courier on delivery or at pick-up ('collection').
 alter table public.orders drop constraint if exists orders_payment_method_check;
 alter table public.orders add constraint orders_payment_method_check
   check (payment_method in ('whish', 'cash', 'card', 'bank', 'voucher'));  -- card, bank, voucher: sales recorded by the owner
@@ -677,6 +685,10 @@ alter table public.orders add column if not exists discount_percent numeric(5,2)
   check (discount_percent >= 0 and discount_percent <= 100);
 alter table public.orders add column if not exists discount_amount numeric(10,2) not null default 0;
 
+-- Pick-up orders: the date and time the customer chose (business days, 9 am to 5 pm, Lebanon time; confirmed on WhatsApp).
+alter table public.orders add column if not exists pickup_date date;
+alter table public.orders add column if not exists pickup_time text;
+
 -- What the website and the order emails get back about an order.
 create or replace function public.order_summary(p_order_id uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -689,6 +701,7 @@ language sql stable security definer set search_path = public as $$
       'discount_percent', o.discount_percent, 'discount_amount', o.discount_amount,
       'tracking_number', o.tracking_number, 'preferred_contact', o.preferred_contact, 'courier_tracking_url', o.courier_tracking_url, 'is_gift', o.is_gift, 'gift_recipient_name', o.gift_recipient_name,
       'gift_recipient_phone', o.gift_recipient_phone, 'gift_message', o.gift_message,
+      'pickup_date', o.pickup_date, 'pickup_time', o.pickup_time,
       'items', (select jsonb_agg(jsonb_build_object('sku', i.sku, 'name', i.name, 'unit_price', i.unit_price,
                                                     'quantity', i.quantity, 'metal', i.metal, 'size', i.size,
                                                     'stone', i.stone, 'made_to_order', i.made_to_order)
@@ -719,6 +732,8 @@ declare
   v_collect   boolean := coalesce(p->>'fulfilment', 'delivery') = 'collection';
   v_existing  uuid;
   v_in_stock  boolean;
+  v_today     date := (now() at time zone 'Asia/Beirut')::date;
+  v_pickup    date;
 begin
   -- A repeated submission (double click, retry after a dropped connection) returns the order already placed.
   if coalesce(p->>'submission_id', '') <> '' then
@@ -737,13 +752,13 @@ begin
     raise exception 'Please agree to the delivery and returns terms to place your order.' using errcode = 'P0001';
   end if;
 
-  -- Collection was withdrawn on 30 October 2026: website orders are delivered by courier.
-  if coalesce(p->>'fulfilment', 'delivery') <> 'delivery' then
-    raise exception 'Collection is no longer available. We deliver within Lebanon by courier.' using errcode = 'P0001';
+  -- Delivery by courier, or free pick-up by appointment ('collection', offered again from 4 December 2026).
+  if coalesce(p->>'fulfilment', 'delivery') not in ('delivery', 'collection') then
+    raise exception 'Please choose delivery or pick-up.' using errcode = 'P0001';
   end if;
-  -- In-stock pieces: cash on delivery, or a Whish payment link before dispatch ('whish', chosen at checkout).
+  -- In-stock pieces: cash (on delivery or at pick-up), or a Whish payment link before dispatch or pick-up ('whish').
   if coalesce(p->>'payment_method', 'cash') not in ('cash', 'whish') then
-    raise exception 'Please choose cash on delivery or a Whish payment link.' using errcode = 'P0001';
+    raise exception 'Please choose cash or a Whish payment link.' using errcode = 'P0001';
   end if;
   foreach v_field in array (case when v_collect then array['customer_name','email','phone']
                                  else array['customer_name','email','phone','governorate','city','street'] end) loop
@@ -753,6 +768,24 @@ begin
   end loop;
   if (p->>'email') !~* '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'Please enter a valid email address.' using errcode = 'P0001';
+  end if;
+
+  -- Pick-up: a business day (Monday to Friday) from tomorrow and within 90 days, at a time from 9 am to 4 pm.
+  if v_collect then
+    begin
+      v_pickup := (p->>'pickup_date')::date;
+    exception when others then
+      v_pickup := null;
+    end;
+    if v_pickup is null then
+      raise exception 'Please choose a pick-up date.' using errcode = 'P0001';
+    end if;
+    if v_pickup <= v_today or v_pickup > v_today + 90 or extract(isodow from v_pickup) > 5 then
+      raise exception 'Please choose a pick-up date from Monday to Friday, from tomorrow onwards.' using errcode = 'P0001';
+    end if;
+    if coalesce(p->>'pickup_time', '') not in ('09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00') then
+      raise exception 'Please choose a pick-up time.' using errcode = 'P0001';
+    end if;
   end if;
 
   -- Collection by appointment is free and needs no address.
@@ -778,19 +811,21 @@ begin
   insert into public.orders (reference, user_id, customer_name, email, phone, fulfilment, governorate, city, street,
                              building, floor, notes, subtotal, delivery_fee, total, age_confirmed,
                              payment_method, status, terms_accepted_at, submission_id,
-                             is_gift, gift_recipient_name, gift_recipient_phone, gift_message, preferred_contact)
+                             is_gift, gift_recipient_name, gift_recipient_phone, gift_message, preferred_contact,
+                             pickup_date, pickup_time)
   values (v_ref, p_user_id, trim(p->>'customer_name'), lower(trim(p->>'email')), trim(p->>'phone'),
           case when v_collect then 'collection' else 'delivery' end,
           v_area.governorate, nullif(trim(p->>'city'), ''), nullif(trim(p->>'street'), ''),
           nullif(trim(p->>'building'), ''), nullif(trim(p->>'floor'), ''), nullif(trim(p->>'notes'), ''),
-          0, v_area.delivery_fee, 0, true,
-          -- Cash orders are paid on delivery or collection, so they go straight to preparation.
+          0, case when v_collect then 0 else v_area.delivery_fee end, 0, true,  -- pick-up is free
+          -- Cash orders are paid on delivery or at pick-up, so they go straight to preparation.
           case when p->>'payment_method' = 'whish' then 'whish' else 'cash' end, 'received', now(), nullif(p->>'submission_id', ''),
           coalesce((p->>'is_gift')::boolean, false),
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_name'), 200), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_phone'), 40), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_message'), 300), '') end,
-          case when p->>'preferred_contact' in ('Call', 'Text message', 'WhatsApp', 'Email') then p->>'preferred_contact' end)
+          case when p->>'preferred_contact' in ('Call', 'Text message', 'WhatsApp', 'Email') then p->>'preferred_contact' end,
+          case when v_collect then v_pickup end, case when v_collect then p->>'pickup_time' end)
   returning id into v_order_id;
 
   for v_item in select * from jsonb_array_elements(p->'items') loop
@@ -853,6 +888,13 @@ begin
     insert into public.voucher_redemptions (voucher_code, order_id, amount)
     values (v_voucher.code, v_order_id, v_discount);
     v_total := v_total - v_discount;
+  end if;
+
+  -- Pieces made to order take 3-4 weeks: a pick-up must be at least 4 weeks away.
+  if v_collect and v_pickup < v_today + 28
+     and exists (select 1 from public.order_items where order_id = v_order_id and made_to_order) then
+    raise exception 'Pieces made to order take 3 to 4 weeks: please choose a pick-up date from %.',
+      to_char(v_today + 28, 'FMDD FMMonth YYYY') using errcode = 'P0001';
   end if;
 
   update public.orders
@@ -1487,8 +1529,10 @@ begin
     update public.orders set dispatched_email_at = null where id = p_order_id;
     return false;
   end if;
+  -- 'On its way' for a delivery; 'ready to pick up' for a pick-up order set to ready.
   update public.orders set dispatched_email_at = now()
-   where id = p_order_id and status = 'dispatched' and dispatched_email_at is null;
+   where id = p_order_id and dispatched_email_at is null
+     and (status = 'dispatched' or (status = 'ready' and fulfilment = 'collection'));
   return found;
 end;
 $$;
@@ -1514,6 +1558,12 @@ $$;
 drop trigger if exists order_dispatched on public.orders;
 create trigger order_dispatched after update of status on public.orders
   for each row when (new.status = 'dispatched' and old.status is distinct from 'dispatched'
+                     and new.dispatched_email_at is null)
+  execute function private.order_dispatched();
+-- A pick-up order set to 'ready' emails the customer that it is ready to pick up (same function, same once-only claim).
+drop trigger if exists order_ready_pickup on public.orders;
+create trigger order_ready_pickup after update of status on public.orders
+  for each row when (new.status = 'ready' and old.status is distinct from 'ready' and new.fulfilment = 'collection'
                      and new.dispatched_email_at is null)
   execute function private.order_dispatched();
 

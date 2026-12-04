@@ -2710,3 +2710,4 @@ main:focus { outline: none; }
 
 /* Checkout: the cash / pay-online choice is hidden when no in-stock piece is left to pay */
 .pay-choice[hidden] { display: none !important; }
+.delivery-fieldset[hidden], .store-root .only-delivery[hidden], .store-root .only-collect[hidden] { display: none !important; }

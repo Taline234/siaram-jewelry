@@ -124,15 +124,17 @@ Order emails, Supabase and the order functions keep working. Google is told the 
 
 **A new order arrives**
 1. You get an email "New order S017" in Outlook. Order numbers carry on from the finance workbook's invoice numbers
-   (S017, S018, ...). Website orders are cash only, and the email lists the items with their
-   SKUs, the amount to collect, and either the delivery address or "Collection by appointment"
-   (free; message the customer to arrange a time). Replying to it emails the customer directly.
+   (S017, S018, ...). Customers choose **delivery** or **free pick-up by appointment** at checkout, and pay in cash
+   (on delivery or at pick-up) or by a Whish payment link. The email lists the items with their SKUs, the amount to
+   collect, and either the delivery address or "Pick-up" (message the customer on WhatsApp to arrange a time and send
+   them the pick-up address). Replying to it emails the customer directly.
    The receipt PDF is attached, and the email ends with a "For your finance workbook" table: one row
    per piece in the order of the Sales tab's columns. The customer's email has the receipt and the
    care and warranty card attached (both drawn after the "Siaram Invoice" Canva template).
 2. New orders start as `received`, and the customer has already had an "order received" email.
    If the order has a made-to-order piece (rose or white gold, or out of stock), send the customer a
-   Whish payment link for it and start production once it clears. Then open **Supabase → Table
+   Whish payment link on WhatsApp for the 50% deposit (the amount is in the email) and start production once it clears;
+   when it is ready, send a second link for the remaining 50% before delivery or pick-up. Then open **Supabase → Table
    Editor → orders** and set the status to `preparing` (or `cancelled` if it cannot go ahead).
 3. **Everything in stock:** the order is booked with Wakilni automatically, straight after the order emails, as cash
    on delivery for the order total plus the delivery fee. You get an email with the tracking number and the parcel label
@@ -146,7 +148,14 @@ Order emails, Supabase and the order functions keep working. Google is told the 
    **status** to `dispatched`.
 5. To cancel an order, set **status** to `cancelled`: the pieces go back into stock and the Wakilni booking is cancelled
    too (if Wakilni no longer allows it, you get an email asking you to cancel it with them).
-6. Orders booked by hand: set `delivered` once it arrives. Customers with an account see the status under **My Account → Orders**.
+6. **Pick-up orders** are never booked with Wakilni. When the order is packed (and any Whish payment has arrived), set
+   **status** to `ready`: the customer is emailed that it is ready to pick up, with the cash to bring. The day and time
+   they chose are in the order email (and the **pickup_date** / **pickup_time** columns): confirm it with them on WhatsApp
+   with the address, and set `delivered` once they have picked it up.
+7. **Custom and personalised pieces:** send a Whish payment link on WhatsApp for the 50% deposit once the customer
+   approves the design (they have 48 hours), and submit it for production once it clears. When the piece is ready, send
+   a second link for the remaining 50%, then deliver it or arrange the pick-up once that clears.
+8. Orders booked by hand: set `delivered` once it arrives. Customers with an account see the status under **My Account → Orders**.
 
 **Stock** — in **Table Editor → stock**, one row per piece, metal and size you have ready to ship (size is
 empty for necklaces and earrings, `EU 54` for rings, the length as listed on the site for bracelets, e.g.

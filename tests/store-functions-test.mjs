@@ -91,7 +91,8 @@ test('guest order is saved and both emails are sent', async () => {
   assert.match(customer.html, /You will pay <strong>\$120\.00<\/strong>\s+in cash/);
   assert.match(customer.html, /made-to-order pieces \(<strong>\$85\.00<\/strong>\) are paid by Whish/);
   assert.match(shop.subject, /\$120\.00 cash \+ \$85\.00 Whish/);
-  assert.match(shop.html, /Made to order:<\/strong> send the customer a Whish\s+payment link for \$85\.00/);
+  assert.match(shop.html, /Made to order:<\/strong> send the customer a Whish\s+payment link on WhatsApp for the 50% deposit, \$42\.50/);
+  assert.match(shop.html, /send a second link for the remaining \$42\.50, before delivery/);
   assert.doesNotMatch(customer.html, /NK-07/, 'the customer email does not');
   assert.match(shop.html, /For your finance workbook/, 'the shop email lists rows for the finance workbook');
   assert.match(shop.html, /<td[^>]*>S016<\/td><td[^>]*>\d\d\/\d\d\/\d{4}<\/td><td[^>]*>Rana &lt;b&gt;Haddad&lt;\/b&gt;<\/td><td[^>]*>Website<\/td><td[^>]*>NK-07<\/td><td[^>]*>1<\/td><td[^>]*>120\.00<\/td><td[^>]*>Cash<\/td>/,
@@ -141,15 +142,37 @@ test('pay online: the order waits for the Whish payment, and the driver collects
   assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.payment_method, 'whish', 'the choice is passed on');
   assert.ok(!calls.some((c) => c.url.endsWith('/rpc/auto_ready_order')), 'not booked before it is paid');
   const [customer, shop] = emails();
-  assert.match(customer.html, /Whish payment link for <strong>\$120\.00<\/strong>/);
+  assert.match(customer.html, /Whish payment link on WhatsApp for <strong>\$120\.00<\/strong>/);
   assert.match(customer.html, /You will pay <strong>\$5\.00<\/strong>\s+in cash to the driver when your order arrives for delivery/);
-  assert.match(shop.html, /<strong>Pay online:<\/strong> send the customer a Whish\s+payment link for \$120\.00/);
+  assert.match(shop.html, /<strong>Pay online:<\/strong> send the customer a Whish\s+payment link on WhatsApp for \$120\.00/);
   assert.match(shop.html, /Once the Whish payment arrives, set the order to <strong>ready<\/strong>/);
   assert.equal(collectionAmount(online), 5, 'the driver collects only the delivery fee');
   calls.length = 0;
   await placeOrder(request('/api/place-order', { customer_name: 'Rana', email: 'rana@example.com', phone: '70', governorate: 'Beirut',
     city: 'A', street: 'S', age_confirmed: true, payment_method: 'bitcoin', items: [{ slug: 'v-bird-necklace', quantity: 1 }] }));
   assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.payment_method, 'cash', 'anything else is cash on delivery');
+});
+
+test('pick-up: free, no courier, cash at pick-up, and we arrange the time on WhatsApp', async () => {
+  const pickup = { ...savedOrder, items: [savedOrder.items[0]], total: 120, subtotal: 120, payment_method: 'cash', delivery_fee: 0,
+                   fulfilment: 'collection', governorate: null, city: null, street: null, pickup_date: '2026-12-08', pickup_time: '11:00' };
+  handlers['/rest/v1/rpc/place_order'] = () => [200, pickup];
+  await placeOrder(request('/api/place-order', {
+    customer_name: 'Rana', email: 'rana@example.com', phone: '70', fulfilment: 'collection', pickup_date: '2026-12-08', pickup_time: '11:00',
+    age_confirmed: true, items: [{ slug: 'v-bird-necklace', quantity: 1 }],
+  }));
+  assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.fulfilment, 'collection', 'the choice is passed on');
+  assert.ok(!calls.some((c) => c.url.endsWith('/rpc/auto_ready_order')), 'a pick-up is never booked with the courier');
+  const [customer, shop] = emails();
+  assert.match(customer.html, /You will pay <strong>\$120\.00<\/strong> in cash when you pick up your order/);
+  assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.pickup_date, '2026-12-08', 'the chosen day is passed on');
+  assert.match(customer.html, /Pick-up is free, on <strong>Tuesday 8 December 2026 at 11:00 am<\/strong>\. We will message you on WhatsApp to confirm your time/);
+  assert.match(shop.html, /on <strong>Tuesday 8 December 2026 at 11:00 am<\/strong>/);
+  assert.match(customer.html, /<td style="padding:6px 0">Pick-up<\/td><td align="right" style="padding:6px 0">Free<\/td>/);
+  assert.doesNotMatch(customer.html, /Deliver to|driver/);
+  assert.match(shop.html, /<strong>Pick-up:<\/strong> the customer collects/);
+  assert.match(shop.html, /\(cash at pick-up\)/);
+  assert.match(shop.html, /the customer is emailed that it is ready to pick up/);
 });
 
 test('cash on delivery order tells the customer to pay the driver', async () => {
@@ -386,6 +409,21 @@ test('a dispatched order emails the customer once, with the tracking number and 
   handlers['/rest/v1/rpc/claim_dispatch_email'] = () => [200, false];
   assert.deepEqual((await (await orderStatus(dispatchRequest('right'))).json()).sent, false);
   assert.equal(emails().length, 0, 'a second request sends nothing');
+});
+
+test('a pick-up order set to ready emails the customer that it is ready to pick up', async () => {
+  handlers['/rest/v1/rpc/cron_secret_ok'] = () => [200, true];
+  handlers['/rest/v1/rpc/claim_dispatch_email'] = () => [200, true];
+  handlers['/rest/v1/rpc/order_summary'] = () => [200, { ...dispatched, status: 'ready', fulfilment: 'collection', delivery_fee: 0,
+    tracking_number: null, items: [savedOrder.items[0]], total: 120, subtotal: 120, payment_method: 'cash',
+    pickup_date: '2026-12-08', pickup_time: '15:00' }];
+  assert.deepEqual(await (await orderStatus(dispatchRequest('right'))).json(), { sent: true });
+  const [mail] = emails();
+  assert.equal(mail.subject, 'Your Siaram order S017 is ready to pick up');
+  assert.match(mail.html, /ready to pick up on <strong>Tuesday 8 December 2026 at 3:00 pm<\/strong>/);
+  assert.match(mail.html, /message you on WhatsApp to confirm/);
+  assert.match(mail.html, /Please bring <strong>\$120\.00<\/strong> in cash/);
+  assert.doesNotMatch(mail.html, /Wakilni|driver/);
 });
 
 test('the "on its way" email gives the customer a link to track the parcel', async () => {

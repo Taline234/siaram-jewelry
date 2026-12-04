@@ -124,7 +124,41 @@ select pg_temp.check((select (r->>'total')::numeric = 85 and (r->>'delivery_fee'
                              '00000000-0000-0000-0000-00000000000a')) t(r)),
   'delivery fee is recorded but paid to the courier, not added to the jewellery total');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-      '{"fulfilment":"collection"}'))$$, 'Collection is no longer available');
+      '{"fulfilment":"teleport"}'))$$, 'choose delivery or pick-up');
+-- Pick-up by appointment: free and needs no address. Setting it to ready claims the "ready to pick up" email once and
+-- never books the courier. (Rolled back, so the order numbers below stay as they were.)
+-- The next weekday (and a Saturday) after today, Lebanon time, for the pick-up checks.
+create or replace function pg_temp.pickup(p_isodow_ok boolean, p_from int default 1, p_time text default '11:00') returns jsonb
+language sql as $$
+  select jsonb_build_object('fulfilment', 'collection', 'city', '', 'street', '', 'pickup_time', p_time, 'pickup_date',
+    (select d::date from generate_series((now() at time zone 'Asia/Beirut')::date + p_from,
+                                         (now() at time zone 'Asia/Beirut')::date + p_from + 9, interval '1 day') d
+      where (extract(isodow from d) <= 5) = p_isodow_ok limit 1)) $$;
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"collection"}'))$$, 'choose a pick-up date');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(false)))$$, 'Monday to Friday');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 0)))$$, 'from tomorrow');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 1, '18:00')))$$, 'choose a pick-up time');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54","metal":"rose"}]',
+      pg_temp.pickup(true)))$$, 'made to order take 3 to 4 weeks');
+begin;
+select pg_temp.check((select r->>'fulfilment' = 'collection' and (r->>'delivery_fee')::numeric = 0 and r->>'payment_method' = 'cash'
+                             and r->>'pickup_time' = '11:00' and (r->>'pickup_date')::date = (pg_temp.pickup(true, 29)->>'pickup_date')::date
+    from (select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 29)))) t(r)),
+  'a pick-up order needs no address, its pick-up is free, and it keeps the chosen day and time');
+select pg_temp.check(not (select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders)),
+  'the ready-to-pick-up email waits until the order is ready');
+update orders set status = 'ready' where reference = (select max(reference) from orders);
+select pg_temp.check((select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders))
+                     and not (select claim_dispatch_email(id) from orders where reference = (select max(reference) from orders))
+                     and not (select claim_courier_booking(id) from orders where reference = (select max(reference) from orders)),
+  'a pick-up order set to ready claims its email once and is never booked with the courier');
+select pg_temp.check(not auto_ready_order((select max(reference) from orders)), 'pick-up orders are not booked automatically');
+rollback;
 select pg_temp.check((select r->>'payment_method' = 'cash' and r->>'status' = 'received'
     from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]'))) t(r)),
   'website orders are cash and start as received, waiting for us to confirm them');
@@ -136,7 +170,7 @@ select pg_temp.check((select r->>'payment_method' = 'whish' and r->>'status' = '
   'a customer can choose to pay online by Whish payment link');
 rollback;
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-  '{"payment_method":"card"}'))$$, 'cash on delivery or a Whish payment link');
+  '{"payment_method":"card"}'))$$, 'choose cash or a Whish payment link');
 
 -- A repeated submission returns the first order instead of creating a second one.
 create temp table dup as select count(*) as n from orders;
@@ -661,7 +695,7 @@ select pg_temp.check(zoho_status()->>'organization_id' = 'o2' and zoho_status()-
 
 -- The 27 November 2026 prices: new stores start with them; an existing store gets them once, and re-running the
 -- update later never resets a price changed since.
-select pg_temp.check((select price = 320 from products where slug = 'horseshoe-bracelet')
+select pg_temp.check((select price = 350 from products where slug = 'horseshoe-bracelet')
                      and (select price = 430 from products where slug = 'qamar-ring')
                      and (select price = 450 from products where slug = 'v-pendant-necklace')
                      and (select price = 575 from products where slug = 'horse-eye-ring')
@@ -671,14 +705,14 @@ select pg_temp.check((select price = 320 from products where slug = 'horseshoe-b
   'the new prices are in place, and the Lune Ring (not in the price change) keeps its own price');
 update products set price = 450 where slug = 'horseshoe-bracelet';
 update products set price = 490 where slug = 'horseshoe-necklace';
-delete from private.applied_updates where name in ('prices-2026-11-27', 'fortune-necklace-445', 'prices-2026-11-30');
+delete from private.applied_updates where name in ('prices-2026-11-27', 'fortune-necklace-445', 'prices-2026-11-30', 'midnight-bracelet-350');
 \ir ../supabase/schema.sql
-select pg_temp.check((select price = 320 from products where slug = 'horseshoe-bracelet')
+select pg_temp.check((select price = 350 from products where slug = 'horseshoe-bracelet')
                      and (select price = 475 from products where slug = 'horseshoe-necklace'),
-  'an existing store gets the new prices, with the Fortune Necklace at $475');
+  'an existing store gets the new prices, with the Fortune Necklace at $475 and the Midnight Horseshoe Bracelet at $350');
 update products set price = 333 where slug = 'horseshoe-bracelet';
 \ir ../supabase/schema.sql
 select pg_temp.check((select price = 333 from products where slug = 'horseshoe-bracelet'), 'running the update again keeps a price changed since');
-update products set price = 320 where slug = 'horseshoe-bracelet';
+update products set price = 350 where slug = 'horseshoe-bracelet';
 
 \echo 'ALL STORE DATABASE TESTS PASSED'

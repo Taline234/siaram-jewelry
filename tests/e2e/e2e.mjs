@@ -273,17 +273,17 @@ assert.equal(await page.locator('.product-price').textContent(), '$120.00');
 assert.equal(await page.locator('.product-actions a[href^="mailto:"]').count(), 0);
 assert.match(await page.locator('[data-metal-note=yellow]').textContent(), /If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks/);
 assert.ok(await page.locator('[data-metal-note=other]').isHidden(), 'the rose and white gold note only shows for those metals');
-assert.match(await page.locator('.made-to-order-terms').textContent(), /including any piece with a different stone or pearl, are paid in full by\s+Whish payment link before production and are final sale\./);
+assert.match(await page.locator('.made-to-order-terms').textContent(), /including any piece with a different stone or pearl, are paid by Whish\s+payment link: a 50% deposit before production and 50% before delivery or pick-up\. They are final sale\./);
 await page.waitForSelector('.stock-status .availability');
 assert.match(await page.locator('.stock-status').textContent(), /In stock · delivered in 2–4 business days/, 'yellow gold is in stock');
 await page.selectOption('.product-buy .qty-select', '2');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · delivered in 3–4 weeks, paid by Whish, final sale Only 1 in stock: choose 1 to receive it in 2–4 business days\./,
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, 50% deposit by Whish, final sale Only 1 in stock: choose 1 to receive it in 2–4 business days\./,
   'asking for more than is in stock says made to order before the order, as the database will decide');
 await page.selectOption('.product-buy .qty-select', '1');
 assert.match(await page.locator('.stock-status').textContent(), /In stock/, 'back to one: in stock again');
 await page.click('.metal-choice:has([value=rose])');
 assert.ok(await page.locator('[data-metal-note=other]').isVisible() && await page.locator('[data-metal-note=yellow]').isHidden(), 'choosing rose gold shows the rose and white gold note');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · delivered in 3–4 weeks, paid by Whish, final sale/, 'rose gold is made to order');
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, 50% deposit by Whish, final sale/, 'rose gold is made to order');
 assert.ok(await page.locator('#alt-stone').isHidden(), 'the different stone list stays folded away until asked for');
 await page.click('.alt-stone summary');
 await page.selectOption('#alt-stone', 'black zircon');
@@ -321,7 +321,8 @@ const govs = await page.locator('[name=governorate] option').allTextContents();
 assert.ok(!govs.includes('South') && !govs.includes('Nabatieh'), 'South and Nabatieh are not offered');
 assert.ok(govs.includes('Bekaa') && govs.includes('Beirut'));
 assert.match(await page.locator('.checkout-main').textContent(), /within Lebanon, except Baalbek-Hermel, Nabatieh, South, by Wakilni/);
-assert.equal(await page.locator('[name=fulfilment][value=collection]').count(), 0, 'collection is not offered');
+assert.equal(await page.locator('[name=fulfilment][value=collection]').count(), 1, 'free pick-up is offered');
+assert.equal(await page.locator('[name=fulfilment][value=delivery]').isChecked(), true, 'delivery is the default');
 assert.equal(await page.locator('.checkout-mode a[href="account.html?next=checkout.html#create"]').count(), 1, 'guests can create an account');
 step('checkout lists Lebanese governorates without South');
 
@@ -341,8 +342,21 @@ await page.fill('[name=voucher_code]', 'siaram-good-0001');
 await page.click('.voucher-apply');
 await page.waitForFunction(() => /Voucher applied/.test(document.querySelector('.voucher-msg').textContent));
 assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash / online choice when no in-stock piece is left to pay');
-assert.match(await page.locator('.summary-lines').textContent(), /To pay by Whish before production\s*\$70\.00/,
-  'the rose gold piece is made to order, so it is paid by Whish');
+assert.match(await page.locator('.summary-lines').textContent(),
+  /50% deposit by Whish before production\s*\$35\.00\s*By Whish before delivery\s*\$35\.00/,
+  'the rose gold piece is made to order: a 50% deposit by Whish, and the rest before delivery');
+// A pick-up with a made-to-order piece: the first pick-up day is 4 weeks away, on a weekday.
+await page.check('[name=fulfilment][value=collection]', { force: true });
+assert.ok(await page.locator('.pickup-fields').isVisible(), 'a pick-up asks for the day and time');
+const firstDay = await page.locator('[name=pickup_date] option').nth(1).getAttribute('value');
+const fourWeeks = new Date(); fourWeeks.setDate(fourWeeks.getDate() + 28); fourWeeks.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${firstDay}T12:00:00`) >= fourWeeks, `the first pick-up day (${firstDay}) is at least 4 weeks away`);
+assert.ok(![0, 6].includes(new Date(`${firstDay}T12:00:00`).getDay()), 'pick-up days are weekdays');
+assert.deepEqual((await page.locator('[name=pickup_time] option').allTextContents()).slice(1),
+  ['9:00 am', '10:00 am', '11:00 am', '12:00 pm', '1:00 pm', '2:00 pm', '3:00 pm', '4:00 pm']);
+assert.match(await page.locator('.summary-lines').textContent(), /By Whish before pick-up\s*\$35\.00/);
+await page.check('[name=fulfilment][value=delivery]', { force: true });
+assert.ok(await page.locator('.pickup-fields').isHidden());
 assert.match(await page.locator('.summary-lines').textContent(), /Delivery\s*\$5\.00\s*Total to pay in cash on delivery\s*\$5\.00/,
   'delivery is its own line and is paid to the driver in cash');
 step('valid voucher applied to the jewellery: 120 - 50 = 70 by Whish (made to order), $5 delivery paid to the courier');
@@ -482,6 +496,26 @@ assert.match(await page.locator('.summary-lines').textContent(), /Total to pay i
 assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before dispatch: \$85\.00/);
 await page.check('[name=payment_method][value=cash]', { force: true });
 assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/, 'and back to cash on delivery');
+// Pick-up: free, no address, cash paid at pick-up; switching back to delivery keeps the address.
+await page.check('[name=fulfilment][value=collection]', { force: true });
+assert.equal(await page.locator('.address-fields').isVisible(), false, 'no address for a pick-up');
+assert.match(await page.locator('.summary-lines').textContent(), /Pick-up\s*Free\s*Total to pay in cash at pick-up\s*\$85\.00/);
+assert.match(await page.locator('.pay-choice').textContent(), /Cash at pick-up/);
+assert.match(await page.locator('.pay-details').textContent(), /Cash at pick-up: \$85\.00/);
+const nextDay = await page.locator('[name=pickup_date] option').nth(1).getAttribute('value');
+const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${nextDay}T12:00:00`) >= tomorrow && new Date(`${nextDay}T12:00:00`) < new Date(tomorrow.getTime() + 4 * 864e5),
+  'in stock: pick up from the next weekday');
+await page.selectOption('[name=pickup_date]', nextDay);
+await page.selectOption('[name=pickup_time]', '11:00');
+await shot('checkout-pickup');
+await page.check('[name=payment_method][value=whish]', { force: true });
+assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before pick-up: \$85\.00/);
+assert.doesNotMatch(await page.locator('.summary-lines').textContent(), /cash/i, 'nothing to pay in cash');
+await page.check('[name=payment_method][value=cash]', { force: true });
+await page.check('[name=fulfilment][value=delivery]', { force: true });
+assert.equal(await page.inputValue('[name=governorate]'), 'Mount Lebanon', 'the address is kept');
+assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/);
 await page.check('[name=accept_terms]');
 await page.click('button[type=submit]');
 await page.waitForSelector('.order-done');
