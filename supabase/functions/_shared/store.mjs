@@ -93,9 +93,9 @@ export function emailLayout(title, bodyHtml) {
   return `<!doctype html><html><body style="margin:0;background:#f3ede2;font-family:Georgia,serif;color:#2a2a24">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffdf9;border:1px solid #e3dccd">
-<tr><td style="background:#1b3a2b;color:#f3ede2;padding:22px 28px;font-size:20px;letter-spacing:1px">Siaram Jewelry</td></tr>
+<tr><td style="background:#0a3b2e;color:#f3ede2;padding:22px 28px;font-size:20px;letter-spacing:1px">Siaram Jewelry</td></tr>
 <tr><td style="padding:28px">
-<h1 style="font-size:22px;font-weight:normal;color:#1b3a2b;margin:0 0 18px">${escapeHtml(title)}</h1>
+<h1 style="font-size:22px;font-weight:normal;color:#0a3b2e;margin:0 0 18px">${escapeHtml(title)}</h1>
 ${bodyHtml}
 <p style="margin:28px 0 0;font-size:13px;color:#6b6b5f">Questions? Reply to this email or WhatsApp us on +961 76 052 068.</p>
 </td></tr></table></td></tr></table></body></html>`;
@@ -181,6 +181,8 @@ export function financeRowsHtml(order, today = new Date()) {
 const feeKnown = (order) => order.delivery_fee !== null && order.delivery_fee !== undefined;
 // Picked up by appointment (free), not delivered.
 export const isPickup = (order) => order.fulfilment === 'collection';
+// Delivery outside Lebanon: shipping quoted on WhatsApp and paid by Whish with the jewellery; customs paid by the customer.
+export const isAbroad = (order) => order.fulfilment === 'international';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
   'November', 'December'];
@@ -204,6 +206,11 @@ function payRows(order) {
   const { whish, made, deposit, rest, online } = paymentSplit(order);
   const row = (label, amount) => `<tr><td style="padding:8px 0;font-weight:bold">${label}</td><td align="right" style="padding:8px 0;font-weight:bold">${money(amount)}</td></tr>`;
   const pickup = isPickup(order);
+  if (isAbroad(order)) {
+    return `<tr><td style="padding:6px 0">Shipping outside Lebanon</td><td align="right" style="padding:6px 0">Quoted on WhatsApp</td></tr>${made
+      ? row('50% deposit by Whish before production', deposit) + row('By Whish before shipping, plus shipping', rest + online)
+      : whish ? row('To pay by Whish payment link, plus shipping', whish) : ''}`;
+  }
   const delivery = pickup ? '<tr><td style="padding:6px 0">Pick-up</td><td align="right" style="padding:6px 0">Free</td></tr>'
     : `<tr><td style="padding:6px 0">Delivery</td><td align="right" style="padding:6px 0">${feeKnown(order)
     ? money(order.delivery_fee) : 'Confirmed before dispatch'}</td></tr>`;
@@ -222,7 +229,7 @@ export function orderSummaryHtml(order, { sku = false } = {}) {
     ? `<tr><td style="padding:6px 0">Gift voucher ${escapeHtml(order.voucher_code)}</td>
        <td align="right" style="padding:6px 0">&minus;${money(order.voucher_amount)}</td></tr>` : '';
   const address = [order.street, order.building && `Building ${order.building}`, order.floor && `Floor ${order.floor}`,
-    order.city, order.governorate].filter(Boolean).map(escapeHtml).join(', ');
+    order.city, order.governorate, order.postal_code, order.country].filter(Boolean).map(escapeHtml).join(', ');
   return `<table role="presentation" width="100%" style="font-size:15px;border-top:1px solid #e3dccd;border-bottom:1px solid #e3dccd;margin:8px 0 18px">
 ${rows}
 <tr><td style="padding:6px 0;border-top:1px solid #e3dccd">Subtotal</td><td align="right" style="padding:6px 0;border-top:1px solid #e3dccd">${money(order.subtotal)}</td></tr>
@@ -248,9 +255,18 @@ paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment lin
     return (cash ? p(`You will pay <strong>${money(cash)}</strong> in cash when you pick up your order.`) : '')
       + (!whish && !cash ? p('Your gift voucher covers this order.') : '')
       + (online ? p(`You chose to pay online: we will send you a Whish payment link on WhatsApp for <strong>${money(online)}</strong>
-for your in-stock pieces. You can pay it by debit or credit card, without a Whish account. Your order is ready to pick up once it is paid.`) : '')
+for your in-stock pieces. Your order is ready to pick up once it is paid.`) : '')
       + (made ? madeLine('you pick up your order') + p('You pick up the whole order together when it is ready.') : '')
       + p(`Pick-up is free${pickupWhen(order) ? `, on <strong>${escapeHtml(pickupWhen(order))}</strong>` : ''}. We will message you on WhatsApp to confirm your time and send you the pick-up address.`);
+  }
+  if (isAbroad(order)) {
+    return (!whish ? p('Your gift voucher covers your jewellery.') : '')
+      + (online ? p(`We will send you a Whish payment link on WhatsApp for <strong>${money(online)}</strong> for your in-stock
+pieces, plus the shipping. We ship your order once it is paid.`) : '')
+      + (made ? madeLine('we ship your order') + p('Everything is shipped together when the whole order is ready.') : '')
+      + p(`Shipping outside Lebanon: we will confirm the shipping cost and delivery time with you on WhatsApp before you pay, and
+add it to your Whish payment link. Customs clearance, import duties and taxes in your country are paid by you. Tracking is
+available when your order is shipped.`);
   }
   const fee = feeKnown(order) ? Number(order.delivery_fee) : null;
   const toDriver = cashOnDelivery(order);
@@ -263,7 +279,7 @@ Tracking is available when your order is dispatched.`)
     : p('Your gift voucher covers this order. Tracking is available when your order is dispatched.');
   return (toDriver > 0 || !whish ? cashLine : '')
     + (online ? p(`You chose to pay online: we will send you a Whish payment link on WhatsApp for <strong>${money(online)}</strong> for
-your in-stock pieces. You can pay it by debit or credit card, without a Whish account. We send your order once it is paid.`) : '')
+your in-stock pieces. We send your order once it is paid.`) : '')
     + (made ? madeLine('we deliver your order') + p('Everything is delivered together when the whole order is ready.') : '');
 }
 

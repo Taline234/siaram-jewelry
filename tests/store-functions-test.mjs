@@ -153,6 +153,28 @@ test('pay online: the order waits for the Whish payment, and the driver collects
   assert.equal(calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p.payment_method, 'cash', 'anything else is cash on delivery');
 });
 
+test('abroad: always Whish, shipping quoted on WhatsApp, customs paid by the customer, never Wakilni', async () => {
+  const abroad = { ...savedOrder, items: [savedOrder.items[0]], total: 120, subtotal: 120, payment_method: 'whish', delivery_fee: null,
+                   fulfilment: 'international', governorate: null, country: 'France', postal_code: '75008', city: 'Paris', street: '1 Rue X' };
+  handlers['/rest/v1/rpc/place_order'] = () => [200, abroad];
+  await placeOrder(request('/api/place-order', {
+    customer_name: 'Rana', email: 'rana@example.com', phone: '+33 6', fulfilment: 'international', country: 'France', postal_code: '75008',
+    city: 'Paris', street: '1 Rue X', payment_method: 'cash', age_confirmed: true, items: [{ slug: 'v-bird-necklace', quantity: 1 }],
+  }));
+  const sent = calls.find((c) => c.url.endsWith('/rpc/place_order')).body.p;
+  assert.equal(sent.fulfilment, 'international');
+  assert.equal(sent.payment_method, 'whish', 'orders abroad are paid by Whish payment link, never cash');
+  assert.equal(sent.country, 'France');
+  assert.ok(!calls.some((c) => c.url.endsWith('/rpc/auto_ready_order')), 'never booked with Wakilni');
+  const [customer, shop] = emails();
+  assert.match(customer.html, /Whish payment link on WhatsApp for <strong>\$120\.00<\/strong> for your in-stock\s+pieces, plus the shipping/);
+  assert.match(customer.html, /Customs clearance, import duties and taxes in your country are paid by you/);
+  assert.match(customer.html, /Shipping outside Lebanon<\/td><td align="right" style="padding:6px 0">Quoted on WhatsApp/);
+  assert.match(customer.html, /Paris, 75008, France/);
+  assert.doesNotMatch(customer.html, /driver|cash/i);
+  assert.match(shop.html, /<strong>Outside Lebanon \(France\):<\/strong>\s+not booked with Wakilni/);
+});
+
 test('pick-up: free, no courier, cash at pick-up, and we arrange the time on WhatsApp', async () => {
   const pickup = { ...savedOrder, items: [savedOrder.items[0]], total: 120, subtotal: 120, payment_method: 'cash', delivery_fee: 0,
                    fulfilment: 'collection', governorate: null, city: null, street: null, pickup_date: '2026-12-08', pickup_time: '11:00' };
@@ -829,8 +851,8 @@ test('a paid voucher is emailed to the recipient with its code, and the buyer an
   assert.equal(gift.subject, 'Rana Haddad sent you a Siaram gift voucher');
   assert.match(gift.html, /GV0001-K7QM4X/);
   assert.match(gift.html, /Valid until 3 May 2027/);
-  assert.match(gift.html, /\/gift-vouchers" style="color:#1b3a2b">Gift Voucher policy<\/a>/, 'the recipient gets the policy link');
-  assert.match(gift.html, /\/terms" style="color:#1b3a2b">Terms<\/a>/);
+  assert.match(gift.html, /\/gift-vouchers" style="color:#0a3b2e">Gift Voucher policy<\/a>/, 'the recipient gets the policy link');
+  assert.match(gift.html, /\/terms" style="color:#0a3b2e">Terms<\/a>/);
   assert.deepEqual(gift.attachments.map((a) => a.filename), ['Siaram-gift-voucher-GV0001-K7QM4X.pdf'], 'the voucher card is attached');
   assert.equal(Buffer.from(gift.attachments[0].content, 'base64').subarray(0, 4).toString(), '%PDF');
   assert.equal(shop.to[0], 'shop@siaram.test');

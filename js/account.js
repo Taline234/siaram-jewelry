@@ -290,8 +290,9 @@ async function renderAddresses(panel) {
   panel.innerHTML = `<div class="address-grid">${list || '<p class="field-note">No saved addresses yet.</p>'}</div>
     <form class="auth-card address-form" novalidate>
       <h3>Add an Address</h3>
-      <p class="field-note">We deliver within Lebanon only${areas.some((a) => !a.accepts_orders)
-        ? `, and do not currently deliver to ${areas.filter((a) => !a.accepts_orders).map((a) => escapeHtml(a.governorate)).join(', ')}` : ''}.</p>
+      <p class="field-note">Saved addresses are for delivery within Lebanon${areas.some((a) => !a.accepts_orders)
+        ? ` (we do not currently deliver to ${areas.filter((a) => !a.accepts_orders).map((a) => escapeHtml(a.governorate)).join(', ')})` : ''}.
+        For an address abroad, choose Delivery outside Lebanon at checkout.</p>
       <div class="form-grid">
         ${field('label', 'Label (e.g. Home, Work)')}
         ${field('recipient_name', 'Recipient name', 'required')}

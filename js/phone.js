@@ -51,6 +51,8 @@
     ['UZ', 'Uzbekistan', '998'], ['VA', 'Vatican City', '39'], ['VE', 'Venezuela', '58'], ['VN', 'Vietnam', '84'],
     ['YE', 'Yemen', '967'], ['ZM', 'Zambia', '260'], ['ZW', 'Zimbabwe', '263'],
   ];
+  // Also the country list for delivery outside Lebanon at checkout (js/checkout.js).
+  window.siaramCountries = COUNTRIES;
   const TOP = 12; // the first 12 are listed above a divider
   const flag = (iso) => String.fromCodePoint(...[...iso].map((c) => 0x1f1a5 + c.charCodeAt(0)));
   // Longest codes first, so "+961" is not read as "+96" or "+9".

@@ -77,16 +77,52 @@ export async function loadStock() {
   return stockPromise;
 }
 
+// How many of a cart line are in stock and how many are made to order (e.g. 1 in stock + 1 made to order).
 // A piece with a different stone or pearl is always made to order.
-export const inStock = (stock, item) => !item.stone && (stock.get(stockKey(item)) || 0) >= (item.quantity || 1);
+export function stockSplit(stock, item) {
+  const qty = item.quantity || 1;
+  const ready = item.stone ? 0 : Math.min(stock.get(stockKey(item)) || 0, qty);
+  return { ready, made: qty - ready };
+}
+export const inStock = (stock, item) => stockSplit(stock, item).made === 0;
 
-export function availabilityHtml(stock, item) {
-  if (inStock(stock, item)) return '<span class="availability in-stock">In stock &middot; delivered in 2&ndash;4 business days, or free pick-up</span>';
-  const have = item.stone ? 0 : stock.get(stockKey(item)) || 0;
-  const few = have > 0
-    ? ` <span class="availability-note">Only ${have} in stock: choose ${have} to receive ${have === 1 ? 'it' : 'them'} in 2&ndash;4 business days.</span>`
-    : '';
-  return `<span class="availability made-to-order">Made to order &middot; ready in 3&ndash;4 weeks, 50% deposit by Whish, final sale</span>${few}`;
+// Valentine's Day: the last day to order so a piece arrives in time, shown only in the weeks before it.
+// Made to order: 4 weeks before 14 February, shown from 2 January. In stock: 4 business days before the last
+// weekday on or before 14 February, shown from the day after the made-to-order date.
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export function valentineNote(madeToOrder, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const vday = new Date(today.getFullYear() + (today.getMonth() > 1 ? 1 : 0), 1, 14);
+  const madeBy = new Date(vday);
+  madeBy.setDate(madeBy.getDate() - 28);
+  const arrive = new Date(vday);
+  while (arrive.getDay() === 0 || arrive.getDay() === 6) arrive.setDate(arrive.getDate() - 1);
+  const readyBy = new Date(arrive);
+  for (let n = 0; n < 4;) {
+    readyBy.setDate(readyBy.getDate() - 1);
+    if (readyBy.getDay() !== 0 && readyBy.getDay() !== 6) n += 1;
+  }
+  const label = (d) => `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${d.getMonth() === 0 ? 'January' : 'February'}`;
+  const from = madeToOrder ? new Date(vday.getFullYear(), 0, 2) : new Date(madeBy.getTime() + 86400000);
+  const by = madeToOrder ? madeBy : readyBy;
+  if (today < from || today > by) return '';
+  return `<span class="availability-note valentine-note">For Valentine&rsquo;s Day, order by ${label(by)}.</span>`;
+}
+
+const READY = 'In stock &middot; delivered in 2&ndash;4 business days, or free pick-up';
+const MADE = 'Made to order &middot; ready in 3&ndash;4 weeks, 50% deposit by Whish, final sale';
+
+// In the cart, a line that is only partly in stock also offers to order just the pieces in stock
+// (cart.js handles the .order-ready button).
+export function availabilityHtml(stock, item, { choice = false } = {}) {
+  const { ready, made } = stockSplit(stock, item);
+  if (!made) return `<span class="availability in-stock">${READY}</span>${valentineNote(false)}`;
+  if (!ready) return `<span class="availability made-to-order">${MADE}</span>${valentineNote(true)}`;
+  return `<span class="availability made-to-order">${ready} in stock + ${made} made to order</span>
+    <span class="availability-note">The ${made === 1 ? 'piece' : `${made} pieces`} made to order ${made === 1 ? 'takes' : 'take'} 3&ndash;4 weeks
+      (50% deposit by Whish, final sale), and your whole order is delivered or ready to pick up together once everything is
+      ready.${choice ? ` Happy to wait? Keep ${item.quantity}. Or <button type="button" class="link-btn order-ready">only order the
+      ${ready} in stock</button> to receive ${ready === 1 ? 'it' : 'them'} in 2&ndash;4 business days.` : ''}</span>${valentineNote(true)}`;
 }
 
 // ---------------------------------------------------------------- cart
@@ -193,6 +229,21 @@ async function fillPrices(products) {
     // The database price wins over the catalogue price printed in the page.
     if (product.price !== null) el.textContent = money(product.price);
     else el.textContent = el.classList.contains('product-price') ? 'Price on request' : '';
+    el.closest('.product-card')?.setAttribute('data-price', product.price ?? '');
+  });
+}
+
+// Shop filter "In stock": the gold colours each card is in stock in (data-stock="yellow rose"), then the shop
+// filters are applied again (js/script.js listens for "shop:data").
+async function tagCardStock() {
+  const cards = document.querySelectorAll('.product-card[data-category]');
+  if (!cards.length) return;
+  const stock = await loadStock().catch(() => new Map());
+  cards.forEach((card) => {
+    const slug = card.querySelector('[data-price-for]')?.dataset.priceFor;
+    const metals = ['yellow', 'rose', 'white'].filter((m) =>
+      [...stock].some(([key, qty]) => key.startsWith(`${slug}|${m}|`) && qty > 0));
+    card.dataset.stock = metals.join(' ');
   });
 }
 
@@ -249,7 +300,9 @@ async function setupBuyBox(products) {
       if (size && !size.value) {
         size.classList.add('invalid');
         size.focus();
-        toast('Please choose a size first.');
+        // 'Ring size' or 'Length' (bracelets, necklaces, anklets), as labelled on the product page.
+        const what = (document.querySelector('label[for=size-select]')?.textContent || 'size').trim().toLowerCase();
+        toast(`Please choose a ${escapeHtml(what)} first.`);
         return;
       }
       addToCart(slug, Number(box.querySelector('.qty-select').value), { metal, size: size ? size.value : '', stone: altStone(options) });
@@ -395,6 +448,8 @@ async function init() {
     const products = await loadProducts();
     await fillPrices(products);
     setupCardButtons(products);
+    // The shop filters use the live prices and stock (js/script.js listens for "shop:data").
+    tagCardStock().then(() => document.dispatchEvent(new Event('shop:data')));
     await setupBuyBox(products);
   } catch (err) {
     console.error('Store failed to load', err);

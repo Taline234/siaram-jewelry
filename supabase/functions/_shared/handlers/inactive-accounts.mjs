@@ -12,7 +12,7 @@ const MESSAGES = {
       `<p style="font-size:15px;line-height:1.6">It has been a year since you last visited your Siaram account.
        Your saved details and wishlist are still here whenever you need them.</p>
        <p style="font-size:15px;line-height:1.6">Accounts with no activity for 24 months are deleted, so
-       <a href="${site()}/account.html" style="color:#1b3a2b">sign in</a> any time to keep yours.</p>`),
+       <a href="${site()}/account.html" style="color:#0a3b2e">sign in</a> any time to keep yours.</p>`),
   }),
   deletion_notice: (name) => ({
     subject: 'Your Siaram account will be deleted in 30 days',
@@ -20,13 +20,13 @@ const MESSAGES = {
       `<p style="font-size:15px;line-height:1.6">Your Siaram Jewelry account has not been used for 24 months.
        As explained in our Privacy Policy, we will delete it, with your saved addresses and wishlist, in 30 days.</p>
        <p style="font-size:15px;line-height:1.6">To keep it, simply
-       <a href="${site()}/account.html" style="color:#1b3a2b">sign in</a> before then.</p>`),
+       <a href="${site()}/account.html" style="color:#0a3b2e">sign in</a> before then.</p>`),
   }),
   delete: (name) => ({
     subject: 'Your Siaram account has been deleted',
     html: emailLayout(`Hello ${name},`,
       `<p style="font-size:15px;line-height:1.6">Your inactive Siaram Jewelry account has now been deleted.
-       You are always welcome to create a new one at <a href="${site()}" style="color:#1b3a2b">siaramjewelry.com</a>.</p>`),
+       You are always welcome to create a new one at <a href="${site()}" style="color:#0a3b2e">siaramjewelry.com</a>.</p>`),
   }),
 };
 

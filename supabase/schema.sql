@@ -433,10 +433,11 @@ alter table public.order_items add column if not exists size text not null defau
 -- A different stone or pearl chosen on the product page ('' when made as shown), e.g. 'black zircon' or
 -- 'black zircon, blue freshwater pearls'. Such a piece is always made to order.
 alter table public.order_items add column if not exists stone text not null default '';
-alter table public.order_items drop constraint if exists order_items_pkey;
-alter table public.order_items add constraint order_items_pkey primary key (order_id, product_slug, metal, size, stone);
 -- True when the piece was not in stock when ordered: made to order (3-4 weeks, paid by Whish, final sale).
 alter table public.order_items add column if not exists made_to_order boolean not null default false;
+-- One line per piece, metal, size and stone, split in two when only some are in stock (e.g. 1 in stock + 1 made to order).
+alter table public.order_items drop constraint if exists order_items_pkey;
+alter table public.order_items add constraint order_items_pkey primary key (order_id, product_slug, metal, size, stone, made_to_order);
 
 -- ---------------------------------------------------------------- stock
 create schema if not exists private;
@@ -685,7 +686,14 @@ alter table public.orders add column if not exists discount_percent numeric(5,2)
   check (discount_percent >= 0 and discount_percent <= 100);
 alter table public.orders add column if not exists discount_amount numeric(10,2) not null default 0;
 
--- Pick-up orders: the date and time the customer chose (business days, 9 am to 5 pm, Lebanon time; confirmed on WhatsApp).
+-- Delivery outside Lebanon ('international', from 5 December 2026): the country and postcode. Shipping is quoted
+-- on WhatsApp and paid with the jewellery by Whish payment link; customs and import duties are paid by the customer.
+alter table public.orders drop constraint if exists orders_fulfilment_check;
+alter table public.orders add constraint orders_fulfilment_check check (fulfilment in ('delivery', 'collection', 'international'));
+alter table public.orders add column if not exists country text;
+alter table public.orders add column if not exists postal_code text;
+
+-- Pick-up orders: the date and time the customer chose (business days, 10 am to 12 pm and 2 pm to 4 pm, Lebanon time; confirmed on WhatsApp).
 alter table public.orders add column if not exists pickup_date date;
 alter table public.orders add column if not exists pickup_time text;
 
@@ -695,7 +703,8 @@ language sql stable security definer set search_path = public as $$
     select jsonb_build_object(
       'reference', o.reference, 'customer_name', o.customer_name, 'email', o.email, 'phone', o.phone,
       'fulfilment', o.fulfilment, 'payment_method', o.payment_method, 'status', o.status,
-      'governorate', o.governorate, 'city', o.city, 'street', o.street, 'building', o.building,
+      'governorate', o.governorate, 'country', o.country, 'postal_code', o.postal_code,
+      'city', o.city, 'street', o.street, 'building', o.building,
       'floor', o.floor, 'notes', o.notes, 'subtotal', o.subtotal, 'delivery_fee', o.delivery_fee,
       'voucher_code', o.voucher_code, 'voucher_amount', o.voucher_amount, 'total', o.total,
       'discount_percent', o.discount_percent, 'discount_amount', o.discount_amount,
@@ -730,8 +739,10 @@ declare
   v_order_id  uuid;
   v_field     text;
   v_collect   boolean := coalesce(p->>'fulfilment', 'delivery') = 'collection';
+  v_intl      boolean := coalesce(p->>'fulfilment', 'delivery') = 'international';
+  v_have      int;
+  v_ready     int;
   v_existing  uuid;
-  v_in_stock  boolean;
   v_today     date := (now() at time zone 'Asia/Beirut')::date;
   v_pickup    date;
 begin
@@ -752,8 +763,8 @@ begin
     raise exception 'Please agree to the delivery and returns terms to place your order.' using errcode = 'P0001';
   end if;
 
-  -- Delivery by courier, or free pick-up by appointment ('collection', offered again from 4 December 2026).
-  if coalesce(p->>'fulfilment', 'delivery') not in ('delivery', 'collection') then
+  -- Delivery by courier in Lebanon, free pick-up by appointment ('collection'), or delivery outside Lebanon ('international').
+  if coalesce(p->>'fulfilment', 'delivery') not in ('delivery', 'collection', 'international') then
     raise exception 'Please choose delivery or pick-up.' using errcode = 'P0001';
   end if;
   -- In-stock pieces: cash (on delivery or at pick-up), or a Whish payment link before dispatch or pick-up ('whish').
@@ -761,6 +772,7 @@ begin
     raise exception 'Please choose cash or a Whish payment link.' using errcode = 'P0001';
   end if;
   foreach v_field in array (case when v_collect then array['customer_name','email','phone']
+                                 when v_intl then array['customer_name','email','phone','country','city','street']
                                  else array['customer_name','email','phone','governorate','city','street'] end) loop
     if coalesce(trim(p->>v_field), '') = '' then
       raise exception 'Please fill in your %.', replace(v_field, '_', ' ') using errcode = 'P0001';
@@ -770,7 +782,7 @@ begin
     raise exception 'Please enter a valid email address.' using errcode = 'P0001';
   end if;
 
-  -- Pick-up: a business day (Monday to Friday) from tomorrow and within 90 days, at a time from 9 am to 4 pm.
+  -- Pick-up: a business day (Monday to Friday) from tomorrow and within 90 days, at 10, 11 or 12 am or 2, 3 or 4 pm.
   if v_collect then
     begin
       v_pickup := (p->>'pickup_date')::date;
@@ -783,13 +795,17 @@ begin
     if v_pickup <= v_today or v_pickup > v_today + 90 or extract(isodow from v_pickup) > 5 then
       raise exception 'Please choose a pick-up date from Monday to Friday, from tomorrow onwards.' using errcode = 'P0001';
     end if;
-    if coalesce(p->>'pickup_time', '') not in ('09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00') then
+    if coalesce(p->>'pickup_time', '') not in ('10:00','11:00','12:00','14:00','15:00','16:00') then
       raise exception 'Please choose a pick-up time.' using errcode = 'P0001';
     end if;
   end if;
 
-  -- Collection by appointment is free and needs no address.
-  if not v_collect then
+  if v_intl and lower(trim(p->>'country')) = 'lebanon' then
+    raise exception 'For an address in Lebanon, please choose delivery by courier.' using errcode = 'P0001';
+  end if;
+
+  -- Collection by appointment is free and needs no address; delivery abroad is quoted, so it needs no area.
+  if not v_collect and not v_intl then
     select * into v_area from public.delivery_areas where governorate = p->>'governorate';
     if not found then
       raise exception 'We only deliver within Lebanon. Please choose your governorate.' using errcode = 'P0001';
@@ -812,20 +828,21 @@ begin
                              building, floor, notes, subtotal, delivery_fee, total, age_confirmed,
                              payment_method, status, terms_accepted_at, submission_id,
                              is_gift, gift_recipient_name, gift_recipient_phone, gift_message, preferred_contact,
-                             pickup_date, pickup_time)
+                             pickup_date, pickup_time, country, postal_code)
   values (v_ref, p_user_id, trim(p->>'customer_name'), lower(trim(p->>'email')), trim(p->>'phone'),
-          case when v_collect then 'collection' else 'delivery' end,
+          case when v_collect then 'collection' when v_intl then 'international' else 'delivery' end,
           v_area.governorate, nullif(trim(p->>'city'), ''), nullif(trim(p->>'street'), ''),
           nullif(trim(p->>'building'), ''), nullif(trim(p->>'floor'), ''), nullif(trim(p->>'notes'), ''),
-          0, case when v_collect then 0 else v_area.delivery_fee end, 0, true,  -- pick-up is free
-          -- Cash orders are paid on delivery or at pick-up, so they go straight to preparation.
-          case when p->>'payment_method' = 'whish' then 'whish' else 'cash' end, 'received', now(), nullif(p->>'submission_id', ''),
+          0, case when v_collect then 0 when v_intl then null else v_area.delivery_fee end, 0, true,  -- pick-up is free; abroad is quoted
+          -- Cash orders are paid on delivery or at pick-up. Orders abroad are always paid by Whish payment link.
+          case when p->>'payment_method' = 'whish' or v_intl then 'whish' else 'cash' end, 'received', now(), nullif(p->>'submission_id', ''),
           coalesce((p->>'is_gift')::boolean, false),
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_name'), 200), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_recipient_phone'), 40), '') end,
           case when coalesce((p->>'is_gift')::boolean, false) then nullif(left(trim(p->>'gift_message'), 300), '') end,
           case when p->>'preferred_contact' in ('Call', 'Text message', 'WhatsApp', 'Email') then p->>'preferred_contact' end,
-          case when v_collect then v_pickup end, case when v_collect then p->>'pickup_time' end)
+          case when v_collect then v_pickup end, case when v_collect then p->>'pickup_time' end,
+          case when v_intl then left(trim(p->>'country'), 80) end, case when v_intl then nullif(left(trim(p->>'postal_code'), 20), '') end)
   returning id into v_order_id;
 
   for v_item in select * from jsonb_array_elements(p->'items') loop
@@ -861,19 +878,31 @@ begin
                                            'blue freshwater pearls']))) then
       raise exception 'Please choose the stone or pearl for the % again.', v_product.name using errcode = 'P0001';
     end if;
-    -- Ready to ship if enough are in stock (taken off now, row-locked, so two orders cannot take the
-    -- same piece); otherwise the line is made to order. A different stone or pearl is always made to order.
-    v_in_stock := false;
+    -- The pieces in stock are taken off now (row-locked, so two orders cannot take the same piece) and the rest
+    -- are made to order, as two lines (e.g. 1 in stock + 1 made to order; the customer agreed to wait for both
+    -- in the cart). A different stone or pearl is always made to order.
+    v_ready := 0;
     if v_stone = '' then
-      update public.stock set quantity = quantity - v_qty, updated_at = now()
-       where product_slug = v_product.slug and metal = v_metal and size = v_size and quantity >= v_qty;
-      v_in_stock := found;
+      select quantity into v_have from public.stock
+       where product_slug = v_product.slug and metal = v_metal and size = v_size for update;
+      v_ready := least(greatest(coalesce(v_have, 0), 0), v_qty);
+      if v_ready > 0 then
+        update public.stock set quantity = quantity - v_ready, updated_at = now()
+         where product_slug = v_product.slug and metal = v_metal and size = v_size;
+      end if;
     end if;
-    insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, stone, made_to_order)
-    values (v_order_id, v_product.slug, v_product.sku, v_product.name, v_product.price, v_qty, v_metal, v_size, v_stone, not v_in_stock)
-    on conflict (order_id, product_slug, metal, size, stone)
-      do update set quantity = least(order_items.quantity + excluded.quantity, 10),
-                    made_to_order = order_items.made_to_order or excluded.made_to_order;
+    if v_ready > 0 then
+      insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, stone, made_to_order)
+      values (v_order_id, v_product.slug, v_product.sku, v_product.name, v_product.price, v_ready, v_metal, v_size, v_stone, false)
+      on conflict (order_id, product_slug, metal, size, stone, made_to_order)
+        do update set quantity = least(order_items.quantity + excluded.quantity, 10);
+    end if;
+    if v_qty > v_ready then
+      insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, stone, made_to_order)
+      values (v_order_id, v_product.slug, v_product.sku, v_product.name, v_product.price, v_qty - v_ready, v_metal, v_size, v_stone, true)
+      on conflict (order_id, product_slug, metal, size, stone, made_to_order)
+        do update set quantity = least(order_items.quantity + excluded.quantity, 10);
+    end if;
     v_subtotal := v_subtotal + v_product.price * v_qty;
   end loop;
 
@@ -1000,7 +1029,7 @@ begin
     insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, made_to_order)
     values (v_order_id, v_product.slug, v_product.sku, v_product.name, v_price, v_qty, v_metal, v_size,
             not coalesce((v_item->>'from_stock')::boolean, true))
-    on conflict (order_id, product_slug, metal, size, stone)
+    on conflict (order_id, product_slug, metal, size, stone, made_to_order)
       do update set quantity = least(order_items.quantity + excluded.quantity, 10);
     v_subtotal := v_subtotal + v_price * v_qty;
     -- The discount, worked out piece by piece as the workbook does (full price x quantity x percentage).
@@ -1488,7 +1517,7 @@ language sql stable security definer set search_path = public as $$
     select o.reference, (o.created_at at time zone 'Asia/Beirut')::date as sale_date,
            o.customer_name, o.email, o.phone,
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
-                     nullif(o.city, ''), nullif(o.governorate, '')) as address,
+                     nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
            o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
            (select json_agg(json_build_object('sku', i.sku, 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)
@@ -1806,7 +1835,7 @@ language sql stable security definer set search_path = public as $$
     select o.reference, (o.created_at at time zone 'Asia/Beirut')::date as sale_date,
            o.customer_name, o.email, o.phone,
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
-                     nullif(o.city, ''), nullif(o.governorate, '')) as address,
+                     nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
            o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
            (select json_agg(json_build_object('sku', i.sku, 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)
@@ -1979,7 +2008,7 @@ language sql stable security definer set search_path = public as $$
         'payment_method', o.payment_method, 'sale_date', to_char((o.created_at at time zone 'Asia/Beirut')::date, 'YYYY-MM-DD'),
         'customer_name', o.customer_name, 'email', o.email, 'phone', o.phone,
         'address', concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
-                             nullif(o.city, ''), nullif(o.governorate, '')),
+                             nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')),
         'subtotal', o.subtotal, 'voucher_code', o.voucher_code, 'voucher_amount', o.voucher_amount, 'total', o.total,
         'discount_percent', o.discount_percent, 'discount_amount', o.discount_amount,
         'invoice_id', zo.invoice_id, 'payment_id', zo.payment_id, 'voided', coalesce(zo.voided, false),

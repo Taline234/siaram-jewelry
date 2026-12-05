@@ -1,12 +1,12 @@
 // POST /functions/v1/place-order — validates and saves an order, then emails the shop and the customer.
 import {
-  CustomerError, configured, emailLayout, env, escapeHtml, financeRowsHtml, isPickup, json, orderSummaryHtml, pickupWhen, readJson,
+  CustomerError, configured, emailLayout, env, escapeHtml, financeRowsHtml, isAbroad, isPickup, json, orderSummaryHtml, pickupWhen, readJson,
   paymentInstructionsHtml, paymentSplit, rpc, sendEmail, userFromRequest,
 } from '../store.mjs';
 import { careWarrantyPdf, receiptPdf } from '../documents.mjs';
 
 const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'submission_id',
-  'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact', 'pickup_date', 'pickup_time'];
+  'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact', 'pickup_date', 'pickup_time', 'country', 'postal_code'];
 
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -19,10 +19,11 @@ export default async (req) => {
     const order = { items: [], age_confirmed: body.age_confirmed === true, terms_accepted: body.terms_accepted === true };
     for (const field of FIELDS) order[field] = String(body[field] ?? '').slice(0, 300);
     order.is_gift = body.is_gift === true || body.is_gift === '1' || body.is_gift === 'on';
-    // Delivery by courier, or free pick-up by appointment ('collection').
-    order.fulfilment = body.fulfilment === 'collection' ? 'collection' : 'delivery';
-    // In-stock pieces: cash (on delivery or at pick-up), or a Whish payment link (pay online by card) chosen at checkout.
-    order.payment_method = body.payment_method === 'whish' ? 'whish' : 'cash';
+    // Delivery by courier in Lebanon, free pick-up by appointment ('collection'), or delivery outside Lebanon ('international').
+    order.fulfilment = ['collection', 'international'].includes(body.fulfilment) ? body.fulfilment : 'delivery';
+    // In-stock pieces: cash (on delivery or at pick-up), or a Whish payment link (pay online) chosen at checkout.
+    // Orders abroad are always paid by Whish payment link.
+    order.payment_method = body.payment_method === 'whish' || order.fulfilment === 'international' ? 'whish' : 'cash';
     order.items = (Array.isArray(body.items) ? body.items : []).slice(0, 20).map((i) => ({
       slug: String(i?.slug ?? '').slice(0, 80),
       quantity: Number.parseInt(i?.quantity, 10) || 0,
@@ -46,9 +47,11 @@ export default async (req) => {
     const autoShip = saved.fulfilment !== 'collection' && (saved.items || []).length > 0
       && (saved.items || []).every((i) => !i.made_to_order) && !pay.online;
     const pickup = isPickup(saved);
+    const abroad = isAbroad(saved);
     const howPaid = [pay.cash && `$${pay.cash.toFixed(2)} cash`, pay.whish && `$${pay.whish.toFixed(2)} Whish`].filter(Boolean).join(' + ')
       || 'gift voucher';
-    const ready = pickup ? 'set the order to <strong>ready</strong>: the customer is emailed that it is ready to pick up, and you message them on WhatsApp to arrange a time'
+    const ready = abroad ? 'ship it and set the order to <strong>dispatched</strong>, with the tracking number, to email the customer'
+      : pickup ? 'set the order to <strong>ready</strong>: the customer is emailed that it is ready to pick up, and you message them on WhatsApp to arrange a time'
       : 'set the order to <strong>ready</strong> to book Wakilni';
     // The receipt and the care and warranty card, from the owner's Canva template. If they cannot be
     // drawn, the emails still go out without them: the order is already saved.
@@ -67,7 +70,11 @@ export default async (req) => {
         subject: `Your Siaram order ${saved.reference}`,
         html: emailLayout(`Thank you, ${saved.customer_name.split(' ')[0]}!`,
           `<p style="font-size:15px;line-height:1.6">We have received your order <strong>${escapeHtml(saved.reference)}</strong>.
-            ${pickup
+            ${abroad
+              ? ((saved.items || []).some((i) => i.made_to_order)
+                ? 'Pieces made for you take about 3&ndash;4 weeks; we ship the whole order together when it is ready.'
+                : 'We will message you on WhatsApp to confirm the shipping cost and delivery time.')
+              : pickup
               ? ((saved.items || []).some((i) => i.made_to_order)
                 ? 'Pieces made for you take about 3&ndash;4 weeks; you pick up the whole order together when it is ready.'
                 : 'We will message you on WhatsApp to confirm your pick-up time.')
@@ -83,15 +90,17 @@ export default async (req) => {
         replyTo: saved.email,
         subject: `New order ${saved.reference} — ${howPaid} (${saved.customer_name})`,
         html: emailLayout(`New order ${saved.reference}`,
-          `${pickup ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pick-up:</strong> the customer collects
+          `${abroad ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Outside Lebanon (${escapeHtml(saved.country || '')}):</strong>
+            not booked with Wakilni. Quote the shipping to the customer on WhatsApp and add it to their Whish payment link; they pay
+            customs and import duties.</p>` : ''}${pickup ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pick-up:</strong> the customer collects
             this order from you (free, no courier)${pickupWhen(saved) ? ` on <strong>${escapeHtml(pickupWhen(saved))}</strong>` : ''}.
             Confirm the time with them on WhatsApp and send them the pick-up address.</p>` : ''}${saved.is_gift ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Gift order:</strong> ${pickup
             ? `for ${escapeHtml(saved.gift_recipient_name || '')}` : `deliver to
             ${escapeHtml(saved.gift_recipient_name || '')}${saved.gift_recipient_phone ? ` (${escapeHtml(saved.gift_recipient_phone)})` : ''}`},
             leave every price out of the ${pickup ? 'package' : 'parcel'}${saved.gift_message ? ' and add the message card' : ''}.</p>` : ''}${pay.online ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Pay online:</strong> send the customer a Whish
-            payment link on WhatsApp for $${pay.online.toFixed(2)} (their in-stock pieces). Once it is paid, ${ready}${pickup ? '' : '; the driver then collects only the delivery fee'}.</p>` : ''}${pay.made ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Made to order:</strong> send the customer a Whish
+            payment link on WhatsApp for $${pay.online.toFixed(2)} (their in-stock pieces${abroad ? ', plus the shipping' : ''}). Once it is paid, ${ready}${pickup || abroad ? '' : '; the driver then collects only the delivery fee'}.</p>` : ''}${pay.made ? `<p style="font-size:15px;line-height:1.6;color:#8a2c1c"><strong>Made to order:</strong> send the customer a Whish
             payment link on WhatsApp for the 50% deposit, $${pay.deposit.toFixed(2)}, and order production once it is paid. When it
-            is ready, send a second link for the remaining $${pay.rest.toFixed(2)}, before ${pickup ? 'pick-up' : 'delivery'}.</p>` : ''}
+            is ready, send a second link for the remaining $${pay.rest.toFixed(2)}${abroad ? ' plus the shipping' : ''}, before ${pickup ? 'pick-up' : abroad ? 'shipping' : 'delivery'}.</p>` : ''}
            <p style="font-size:15px;line-height:1.6">Payment: ${howPaid}${pay.cash ? (pickup ? ' (cash at pick-up)' : ' (cash on delivery)') : ''}.
             ${autoShip ? 'Everything is in stock, so it is being booked with Wakilni now: you will get the label in a minute. Pack it for pickup.'
               : pay.made ? `Status: received. When the made-to-order pieces are finished and packed, ${ready}.`

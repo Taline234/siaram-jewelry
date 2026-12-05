@@ -176,7 +176,7 @@ P = [
          "A delicate 18k yellow gold hand chain featuring an intricate crescent moon with a white zircon, connecting to an open star charm and a fine chain ring.",
          "White zircon", "Gold moon and star hand chain, worn with a white shirt", imgs=3),
     item("moon-star-pendant-earring", "Celeste Drop Earrings", "Earrings", "celestial", 410,
-         "A white zircon stud drop earring in 18k yellow gold, with a star suspended from a gold chain and a moon set with a black stone.",
+         "A white zircon stud drop earring in 18k yellow gold, with a star suspended from a gold chain and a moon set with a black zircon.",
          "White and black zircon", "Gold moon and star drop earring, worn by the sea", imgs=3),
     item("crescent-moon-earrings", "Lune Pearl Earrings", "Earrings", "celestial", 465,
          "Crescent moon studs in 18k yellow gold set with white zircons, finished with a fine chain and a dangling white freshwater pearl.",
@@ -188,13 +188,13 @@ P = [
          "The Arabic word &ldquo;&#1602;&#1605;&#1585;&rdquo; (qamar, moon) crafted into an 18k yellow gold ring with a white zircon.",
          "White zircon", "Gold ring spelling qamar in Arabic, among white roses", imgs=3),
     item("crescent-moon-ring", "Lune Ring", "Rings", "celestial", 340,
-         "A bold 18k yellow gold open crescent moon ring with a central stone detail.",
+         "A bold 18k yellow gold open crescent moon ring with a central white zircon.",
          "White zircon", "Gold open crescent moon ring with a zircon, on a wooden block", imgs=3),
     item("sun-necklace", "Sol Necklace", "Necklaces", "celestial", 585,
          "An open sun pendant in 18k yellow gold framed with shimmering white zircons and finished with a single suspended white freshwater pearl.",
          "White zircon and a white freshwater pearl", "Gold open sun necklace with a pearl, worn with a white shirt", imgs=3),
     item("sun-ring", "Sol Ring", "Rings", "celestial", 570,
-         "A radiant open ring in 18k yellow gold with a white zircon-set sun motif and a sweeping curved band of shining stones.",
+         "A radiant open ring in 18k yellow gold with a white zircon-set sun motif and a sweeping curved band of shining white zircons.",
          "White zircon", "Gold sun ring set with white zircon, worn on the hand", imgs=3),
     item("sun-stud-earrings", "Sol Stud Earrings", "Earrings", "celestial", 530,
          "A statement sun-shaped stud in 18k yellow gold with an open centre, surrounded by sparkling white zircons and polished golden rays.",
@@ -221,7 +221,7 @@ P = [
          "Black and white zircon", "Gold open arrow ring with black and white zircons", imgs=3),
     item("arrow-ring", "Sahm Ring", "Rings", "arrow", 690,
          "An 18k yellow gold ring where two arrowheads meet: one traced with white zircons around a vivid red zircon at the centre, the other polished gold.",
-         "White zircon and a red zircon centre", "Gold arrow ring with a coloured centre stone", imgs=3),
+         "White zircon and a red zircon centre", "Gold arrow ring with a red zircon centre", imgs=3),
 ]
 
 # ---- approved names (November 2026): the meaning behind each name, shown in the description,
@@ -370,10 +370,25 @@ BESTSELLER = "equestrian"
 BESTSELLERS = ["horseshoe-necklace-black-stone", "horseshoe-bracelet", "horseshoe-ring", "horseshoe-chain-earrings"]
 BADGE = '<span class="card-badge">Bestseller</span>'
 
+# Stone colours for the shop filter: white zircon, black zircon, coloured (red zircon, turquoise...) and freshwater pearls.
+def stone_tags(p):
+    text = f"{p.get('stone') or ''} {p.get('other') or ''}".lower()
+    tags = []
+    if "white zircon" in text:
+        tags.append("white")
+    if "black zircon" in text:
+        tags.append("black")
+    if re.search(r"\b(red|blue|green|pink|purple|turquoise)\b(?! freshwater)", text):
+        tags.append("coloured")
+    if "pearl" in text:
+        tags.append("pearl")
+    return " ".join(tags)
+
+
 def card(p):
     mail, _ = links(p)
     badge = f"\n        {BADGE}" if p["slug"] in BESTSELLERS else ""
-    return f"""      <article class="product-card" data-category="{p['cat'].lower()}" data-collection="{p['coll']}">{badge}
+    return f"""      <article class="product-card" data-category="{p['cat'].lower()}" data-collection="{p['coll']}" data-price="{p['price'] or ''}" data-stones="{stone_tags(p)}">{badge}
         <a href="{p['page']}" class="product-media" data-photos="{','.join(p['imgs'])}"><img src="{p['img']}" alt="{p['alt']}" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">{COLL[p['coll']][0]} Collection</span>
@@ -741,7 +756,24 @@ if BEST_GRID not in home:
 replace_grid("index.html", [by[slug] for slug in BESTSELLERS], BEST_GRID)
 # (The home page's second product row became Shop by Category, so only the bestsellers grid is filled here.)
 
-# ---- shop filters: type and collection
+# ---- shop filters: type and collection, then price, stone, gold colour, in stock, and sorting by price
+REFINE = '''    <div class="filter-refine" role="group" aria-label="Refine and sort">
+      <label class="refine"><span>Price</span><select data-refine="price">
+        <option value="">All prices</option><option value="0-400">Under $400</option><option value="400-500">$400&ndash;$500</option>
+        <option value="500-600">$500&ndash;$600</option><option value="600-">Over $600</option></select></label>
+      <label class="refine"><span>Stone</span><select data-refine="stone">
+        <option value="">All stones</option><option value="white">White zircon</option><option value="black">Black zircon</option>
+        <option value="coloured">Coloured zircon</option><option value="pearl">Freshwater pearls</option></select></label>
+      <label class="refine"><span>Gold</span><select data-refine="metal">
+        <option value="yellow">18k yellow gold</option><option value="rose">18k rose gold</option><option value="white">18k white gold</option></select></label>
+      <label class="refine"><span>Availability</span><select data-refine="stock">
+        <option value="">All pieces</option><option value="in">In stock (2&ndash;4 business days)</option></select></label>
+      <label class="refine"><span>Sort by</span><select data-refine="sort">
+        <option value="">Featured</option><option value="asc">Price: low to high</option><option value="desc">Price: high to low</option></select></label>
+    </div>
+    <p class="refine-note" hidden>Every piece can be made in 18k rose or white gold: made to order, ready in 3&ndash;4 weeks, with a 50% deposit by Whish.</p>
+    <p class="refine-empty" hidden>No pieces match these filters. <button type="button" class="link-btn refine-clear">Clear the filters</button></p>
+'''
 s = open("shop.html", encoding="utf-8").read()
 cats = ["Necklaces", "Earrings", "Rings", "Bracelets", "Anklets"]
 bar = ('<div class="filter-bar">\n      <button class="filter-btn active" data-group="category" data-filter="all">All Pieces</button>\n'
@@ -749,9 +781,9 @@ bar = ('<div class="filter-bar">\n      <button class="filter-btn active" data-g
        + '    </div>\n    <div class="filter-bar filter-bar-collections">\n'
        + '      <button class="filter-btn active" data-group="collection" data-filter="all">All Collections</button>\n'
        + "".join(f'      <button class="filter-btn" data-group="collection" data-filter="{k}">{n}</button>\n' for k, n, _ in COLLECTIONS)
-       + '    </div>\n    <p class="collection-intro" aria-live="polite"></p>\n    <script type="application/json" id="collection-intros">'
+       + '    </div>\n' + REFINE + '    <p class="collection-intro" aria-live="polite"></p>\n    <script type="application/json" id="collection-intros">'
        + json.dumps({k: html.unescape(i) for k, _, i in COLLECTIONS}) + '</script>')
-s = re.sub(r'<div class="filter-bar">.*?</div>(\s*<div class="filter-bar filter-bar-collections">.*?</div>\s*<p class="collection-intro".*?</p>\s*<script type="application/json" id="collection-intros">.*?</script>)?', lambda m: bar, s, count=1, flags=re.S)
+s = re.sub(r'<div class="filter-bar">.*?</div>(\s*<div class="filter-bar filter-bar-collections">.*?</div>\s*(<div class="filter-refine".*?</div>\s*<p class="refine-note".*?</p>\s*<p class="refine-empty".*?</p>\s*)?<p class="collection-intro".*?</p>\s*<script type="application/json" id="collection-intros">.*?</script>)?', lambda m: bar, s, count=1, flags=re.S)
 open("shop.html", "w", encoding="utf-8").write(s)
 
 # ---- copy fixes elsewhere

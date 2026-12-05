@@ -277,8 +277,8 @@ assert.match(await page.locator('.made-to-order-terms').textContent(), /includin
 await page.waitForSelector('.stock-status .availability');
 assert.match(await page.locator('.stock-status').textContent(), /In stock · delivered in 2–4 business days/, 'yellow gold is in stock');
 await page.selectOption('.product-buy .qty-select', '2');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, 50% deposit by Whish, final sale Only 1 in stock: choose 1 to receive it in 2–4 business days\./,
-  'asking for more than is in stock says made to order before the order, as the database will decide');
+assert.match(await page.locator('.stock-status').textContent(), /1 in stock \+ 1 made to order\s+The piece made to order takes 3–4 weeks\s+\(50% deposit by Whish, final sale\), and your whole order is delivered or ready to pick up together/,
+  'asking for more than is in stock says 1 in stock + 1 made to order before the order, as the database will decide');
 await page.selectOption('.product-buy .qty-select', '1');
 assert.match(await page.locator('.stock-status').textContent(), /In stock/, 'back to one: in stock again');
 await page.click('.metal-choice:has([value=rose])');
@@ -315,6 +315,20 @@ await page.waitForFunction(() => document.querySelector('.cart-total').textConte
 await shot('cart');
 step('cart totals update when quantity changes');
 
+// 2 in yellow gold with 1 in stock: "1 in stock + 1 made to order", and the choice to order only the one in stock.
+const keptCart = await page.evaluate(() => localStorage.getItem('siaram-cart'));
+await page.evaluate(() => localStorage.setItem('siaram-cart', JSON.stringify([{ slug: 'v-bird-necklace', quantity: 2, metal: 'yellow', size: '', stone: '' }])));
+await page.reload();
+await page.waitForSelector('.cart-line .order-ready');
+assert.match(await page.locator('.cart-line').textContent(), /1 in stock \+ 1 made to order[\s\S]*Happy to wait\? Keep 2\.[\s\S]*only order the\s+1 in stock/);
+await page.click('.cart-line .order-ready');
+await page.waitForFunction(() => document.querySelector('.cart-total').textContent.includes('$120.00'));
+assert.match(await page.locator('.cart-line .availability').textContent(), /In stock/);
+await page.evaluate((c) => localStorage.setItem('siaram-cart', c), keptCart);
+await page.reload();
+await page.waitForSelector('.cart-line');
+step('more than in stock: "1 in stock + 1 made to order", with the choice to order only the one in stock');
+
 await page.click('a.btn[href="checkout.html"]');
 await page.waitForSelector('form.checkout-layout');
 const govs = await page.locator('[name=governorate] option').allTextContents();
@@ -325,6 +339,19 @@ assert.equal(await page.locator('[name=fulfilment][value=collection]').count(), 
 assert.equal(await page.locator('[name=fulfilment][value=delivery]').isChecked(), true, 'delivery is the default');
 assert.equal(await page.locator('.checkout-mode a[href="account.html?next=checkout.html#create"]').count(), 1, 'guests can create an account');
 step('checkout lists Lebanese governorates without South');
+
+// Delivery outside Lebanon: a country and postcode instead of a governorate, shipping quoted on WhatsApp, Whish only.
+await page.check('[name=fulfilment][value=international]');
+assert.ok(await page.locator('[name=country]').isVisible() && await page.locator('[name=governorate]').isHidden(), 'a country instead of a governorate');
+assert.ok((await page.locator('[name=country] option').allTextContents()).includes('France'));
+assert.ok(!(await page.locator('[name=country] option').allTextContents()).includes('Lebanon'));
+assert.match(await page.locator('.summary-lines').textContent(), /Shipping\s*Quoted on WhatsApp/);
+assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash option abroad');
+assert.match(await page.locator('.pay-details').textContent(), /Customs clearance, import duties and taxes in your country are paid by you/);
+await shot('checkout-abroad');
+await page.check('[name=fulfilment][value=delivery]');
+assert.ok(await page.locator('[name=governorate]').isVisible() && await page.locator('[name=country]').isHidden());
+step('delivery outside Lebanon: country and postcode, shipping quoted on WhatsApp, paid by Whish');
 
 await page.fill('[name=customer_name]', 'Lea Saab');
 await page.fill('[name=phone]', '+961 3 123 456');
@@ -353,7 +380,7 @@ const fourWeeks = new Date(); fourWeeks.setDate(fourWeeks.getDate() + 28); fourW
 assert.ok(new Date(`${firstDay}T12:00:00`) >= fourWeeks, `the first pick-up day (${firstDay}) is at least 4 weeks away`);
 assert.ok(![0, 6].includes(new Date(`${firstDay}T12:00:00`).getDay()), 'pick-up days are weekdays');
 assert.deepEqual((await page.locator('[name=pickup_time] option').allTextContents()).slice(1),
-  ['9:00 am', '10:00 am', '11:00 am', '12:00 pm', '1:00 pm', '2:00 pm', '3:00 pm', '4:00 pm']);
+  ['10:00 am', '11:00 am', '12:00 pm', '2:00 pm', '3:00 pm', '4:00 pm']);
 assert.match(await page.locator('.summary-lines').textContent(), /By Whish before pick-up\s*\$35\.00/);
 await page.check('[name=fulfilment][value=delivery]', { force: true });
 assert.ok(await page.locator('.pickup-fields').isHidden());
@@ -468,7 +495,7 @@ await page.waitForSelector('.wishlist-btn');
 await page.click('.wishlist-btn');
 await page.waitForSelector('.wishlist-btn.saved');
 await page.click('.add-to-cart');
-assert.match(await page.locator('.store-toast').textContent(), /choose a size/, 'a ring needs a size');
+assert.match(await page.locator('.store-toast').textContent(), /Please choose a ring size first\./, 'a ring needs a size');
 await page.click('.size-guide-open');
 assert.equal(await page.locator('#size-guide-ring').isVisible(), true, 'the ring size guide opens as a pop-up');
 await page.click('#size-guide-ring .size-guide-close');
@@ -492,7 +519,7 @@ assert.match(await page.locator('.summary-total').textContent(), /Total to pay i
 // Paying online: the in-stock piece goes on a Whish payment link and the driver collects only the delivery fee.
 await page.check('[name=payment_method][value=whish]', { force: true });
 assert.match(await page.locator('.summary-lines').textContent(), /Total to pay in cash on delivery\s*\$5\.00\s*To pay by Whish payment link\s*\$85\.00/,
-  '"Pay online by card" moves the piece to a Whish payment link');
+  '"Pay online by Whish payment link" moves the piece to a Whish payment link');
 assert.match(await page.locator('.pay-details').textContent(), /Whish payment link, before dispatch: \$85\.00/);
 await page.check('[name=payment_method][value=cash]', { force: true });
 assert.match(await page.locator('.summary-total').textContent(), /Total to pay in cash on delivery\s*\$90\.00/, 'and back to cash on delivery');
