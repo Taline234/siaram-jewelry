@@ -89,8 +89,13 @@ select pg_temp.check((
   'order total uses database prices (2 x 120 + 85 = 325); Bekaa accepted');
 select pg_temp.check((select reference = 'S017' from orders),
   'order numbers carry on from the workbook (S017), and rejected orders do not use up a number');
-select pg_temp.check((select array_agg(sku order by sku) = array['NK-07', 'RG-01'] from order_items),
+select pg_temp.check((select array_agg(distinct sku order by sku) = array['NK-07', 'RG-01'] from order_items),
   'order items keep the SKU from the workbook');
+-- 2 V-bird necklaces with 1 in stock: one line in stock, one made to order (the customer chose to wait for both).
+select pg_temp.check((select array_agg(quantity::text || ':' || made_to_order::text order by made_to_order) = array['1:false', '1:true']
+                        from order_items where product_slug = 'v-bird-necklace')
+                     and (select quantity = 0 from stock where product_slug = 'v-bird-necklace' and metal = 'yellow' and size = ''),
+  'a line only partly in stock is split: 1 in stock (taken off the stock) + 1 made to order');
 select pg_temp.check((select count(*) = 0 from products where sku is null), 'every product has a SKU');
 select pg_temp.check((select terms_accepted_at is not null from orders limit 1), 'the order records when the delivery and returns terms were accepted');
 select pg_temp.check((select sku = 'EA-03' from products where slug = 'moon-star-pendant-earring'), 'earring SKUs follow the workbook renumbering');
@@ -139,9 +144,11 @@ select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slu
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
       pg_temp.pickup(false)))$$, 'Monday to Friday');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
-      pg_temp.pickup(true, 0)))$$, 'from tomorrow');
+      pg_temp.pickup(true) || jsonb_build_object('pickup_date', (now() at time zone 'Asia/Beirut')::date)))$$, 'from tomorrow');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
       pg_temp.pickup(true, 1, '18:00')))$$, 'choose a pick-up time');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      pg_temp.pickup(true, 1, '13:00')))$$, 'choose a pick-up time');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54","metal":"rose"}]',
       pg_temp.pickup(true)))$$, 'made to order take 3 to 4 weeks');
 begin;
@@ -158,6 +165,21 @@ select pg_temp.check((select claim_dispatch_email(id) from orders where referenc
                      and not (select claim_courier_booking(id) from orders where reference = (select max(reference) from orders)),
   'a pick-up order set to ready claims its email once and is never booked with the courier');
 select pg_temp.check(not auto_ready_order((select max(reference) from orders)), 'pick-up orders are not booked automatically');
+rollback;
+-- Delivery outside Lebanon: a country instead of a governorate, shipping quoted (no fee recorded), always paid by Whish,
+-- and never booked with Wakilni. (Rolled back.)
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"international"}'))$$, 'fill in your country');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"international","country":"Lebanon"}'))$$, 'choose delivery by courier');
+begin;
+select pg_temp.check((select r->>'fulfilment' = 'international' and r->>'delivery_fee' is null and r->>'payment_method' = 'whish'
+                             and r->>'country' = 'France' and r->>'postal_code' = '75008' and r->>'governorate' is null
+    from (select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      '{"fulfilment":"international","country":"France","postal_code":"75008","payment_method":"cash"}'))) t(r)),
+  'an order abroad keeps its country and postcode, has no delivery fee yet and is paid by Whish, even if cash was sent');
+select pg_temp.check(not (select auto_ready_order(reference) from orders where reference = (select max(reference) from orders)),
+  'an order abroad is never booked with Wakilni automatically');
 rollback;
 select pg_temp.check((select r->>'payment_method' = 'cash' and r->>'status' = 'received'
     from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]'))) t(r)),

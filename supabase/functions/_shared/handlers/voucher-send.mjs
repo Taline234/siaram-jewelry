@@ -8,24 +8,24 @@ import { voucherPdf } from '../documents.mjs';
 const longDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Beirut' });
 
 function voucherCard(v) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #c9a96e;background:#1b3a2b">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #c9a96e;background:#0a3b2e">
 <tr><td align="center" style="padding:28px 20px;color:#f3ede2">
   <div style="font-size:12px;letter-spacing:3px;color:#c9a96e">SIARAM GIFT VOUCHER</div>
   <div style="font-size:40px;margin:12px 0 6px">${money(v.amount)}</div>
   <div style="font-size:14px">for ${escapeHtml(v.recipient_name)}, from ${escapeHtml(v.name)}</div>
-  <div style="font-family:'Courier New',monospace;font-size:22px;letter-spacing:2px;background:#f3ede2;color:#1b3a2b;
+  <div style="font-family:'Courier New',monospace;font-size:22px;letter-spacing:2px;background:#f3ede2;color:#0a3b2e;
               display:inline-block;padding:10px 18px;margin:18px 0 8px">${escapeHtml(v.voucher_code)}</div>
   <div style="font-size:13px;color:#d9cfbd">Valid until ${longDate(v.expires_at)}</div>
 </td></tr></table>`;
 }
 
 const howTo = (site) => `<p style="font-size:15px;line-height:1.6"><strong>How to use it:</strong> choose your piece on
-  <a href="${site}" style="color:#1b3a2b">siaramjewelry.com</a> and enter the code at checkout, with the email address or
+  <a href="${site}" style="color:#0a3b2e">siaramjewelry.com</a> and enter the code at checkout, with the email address or
   WhatsApp number this voucher was issued to. You can also use it by message or in person. Any remaining value stays on
   the voucher until it expires. Vouchers cover jewellery, not delivery.</p>
 <p style="font-size:14px;line-height:1.6">Please read our
-  <a href="${site.replace(/\/$/, '')}/gift-vouchers" style="color:#1b3a2b">Gift Voucher policy</a>, which sets out how vouchers work,
-  and our full <a href="${site.replace(/\/$/, '')}/terms" style="color:#1b3a2b">Terms</a>.</p>`;
+  <a href="${site.replace(/\/$/, '')}/gift-vouchers" style="color:#0a3b2e">Gift Voucher policy</a>, which sets out how vouchers work,
+  and our full <a href="${site.replace(/\/$/, '')}/terms" style="color:#0a3b2e">Terms</a>.</p>`;
 
 async function sendOne(id) {
   const v = await rpc('claim_voucher_email', { p_id: id });
@@ -62,7 +62,7 @@ async function sendOne(id) {
   }
   const message = String(v.message || '').trim();
   if (message) {
-    voucherEmail.html = voucherEmail.html.replace(voucherCard(v), `${voucherCard(v)}<p style="font-size:15px;line-height:1.6;font-style:italic;text-align:center;color:#1b3a2b">&ldquo;${escapeHtml(message)}&rdquo;<br>&mdash; ${escapeHtml(v.name)}</p>`);
+    voucherEmail.html = voucherEmail.html.replace(voucherCard(v), `${voucherCard(v)}<p style="font-size:15px;line-height:1.6;font-style:italic;text-align:center;color:#0a3b2e">&ldquo;${escapeHtml(message)}&rdquo;<br>&mdash; ${escapeHtml(v.name)}</p>`);
   }
   voucherEmail.html = voucherEmail.html.replace(howTo(site), `${howTo(site)}<p style="font-size:14px;line-height:1.6;color:#6b665a">The voucher card is attached as a PDF${message ? ', with the personal message card' : ''}.</p>`);
   const sent = await sendEmail(voucherEmail);

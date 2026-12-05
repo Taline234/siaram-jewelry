@@ -31,15 +31,58 @@ document.addEventListener('DOMContentLoaded', () => {
   const introData = document.getElementById('collection-intros');
   const intros = introData ? JSON.parse(introData.textContent) : {};
   const active = { category: 'all', collection: 'all' };
+  // Price, stone, gold colour, in stock and sorting (shop page). Prices and stock come from the store (store.js).
+  const refine = {};
+  document.querySelectorAll('[data-refine]').forEach((el) => { refine[el.dataset.refine] = el; });
+  const grid = document.querySelector('.shop-products .product-grid');
+  const featured = [...cards];
   const applyFilter = () => {
     filterBtns.forEach((b) => b.classList.toggle('active', active[b.dataset.group || 'category'] === b.dataset.filter));
+    // "400-500", "600-" (and over) or "" (all prices).
+    const [lo = '', hi = ''] = (refine.price?.value || '').split('-');
+    const min = lo === '' ? null : Number(lo);
+    const max = hi === '' ? null : Number(hi);
+    const stone = refine.stone?.value || '';
+    const metal = refine.metal?.value || 'yellow';
+    const inStockOnly = refine.stock?.value === 'in';
+    let shown = 0;
     cards.forEach((card) => {
+      const price = card.dataset.price === '' ? null : Number(card.dataset.price);
       const show = (active.category === 'all' || card.dataset.category === active.category)
-        && (active.collection === 'all' || card.dataset.collection === active.collection);
+        && (active.collection === 'all' || card.dataset.collection === active.collection)
+        && (min === null || (price !== null && price >= min))
+        && (max === null || (price !== null && price < max))
+        && (!stone || (card.dataset.stones || '').split(' ').includes(stone))
+        && (!inStockOnly || (card.dataset.stock || '').split(' ').includes(metal));
       card.style.display = show ? '' : 'none';
+      if (show) shown += 1;
+      // The piece's page opens with the chosen gold colour.
+      card.querySelectorAll('a[href^="product-"]').forEach((a) => {
+        const url = new URL(a.getAttribute('href'), location.href);
+        if (metal === 'yellow') url.searchParams.delete('metal'); else url.searchParams.set('metal', metal);
+        a.setAttribute('href', url.pathname.split('/').pop() + url.search);
+      });
     });
+    if (grid && refine.sort) {
+      const order = refine.sort.value;
+      const priceOf = (c) => (c.dataset.price === '' ? Infinity : Number(c.dataset.price));
+      const sorted = order ? [...featured].sort((a, b) => (order === 'asc' ? priceOf(a) - priceOf(b) : priceOf(b) - priceOf(a))) : featured;
+      sorted.forEach((c) => grid.appendChild(c));
+    }
+    const note = document.querySelector('.refine-note');
+    if (note) note.hidden = metal === 'yellow';
+    const empty = document.querySelector('.refine-empty');
+    if (empty) empty.hidden = shown > 0;
     if (intro) intro.textContent = intros[active.collection] || '';
   };
+  Object.values(refine).forEach((el) => el.addEventListener('change', applyFilter));
+  document.querySelector('.refine-clear')?.addEventListener('click', () => {
+    Object.values(refine).forEach((el) => { el.selectedIndex = 0; });
+    active.category = 'all';
+    active.collection = 'all';
+    applyFilter();
+  });
+  document.addEventListener('shop:data', applyFilter);
   filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       active[btn.dataset.group || 'category'] = btn.dataset.filter;
@@ -67,6 +110,14 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   filterFromHash();
   window.addEventListener('hashchange', filterFromHash);
+
+  // A product page opened from the shop with a gold colour chosen (?metal=rose) starts with that colour.
+  const wantMetal = new URLSearchParams(location.search).get('metal');
+  const metalChoice = ['rose', 'white'].includes(wantMetal) && document.querySelector(`.product-options [name=metal][value=${wantMetal}]`);
+  if (metalChoice) {
+    metalChoice.checked = true;
+    metalChoice.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 
   // Product photo gallery
   document.querySelectorAll('.product-gallery').forEach((gallery) => {

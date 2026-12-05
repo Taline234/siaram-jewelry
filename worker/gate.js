@@ -109,8 +109,8 @@ function gatePage(next, wrongPassword) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
 <style>
-  :root { --green: #1b3a2b; --green-mid: #2b4f3b; --cream: #f3ede2; --paper: #faf7f1; --gold: #b99a5b; --gold-text: #7c6026;
-          --ink: #2a2a24; --line: rgba(27,58,43,.22); }
+  :root { --green: #0a3b2e; --green-mid: #1d5143; --cream: #f3ede2; --paper: #faf7f1; --gold: #b99a5b; --gold-text: #7c6026;
+          --ink: #2a2a24; --line: rgba(10, 59, 46,.22); }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
          padding: 48px 20px; background: var(--cream); color: var(--ink); font-family: 'Jost', sans-serif; -webkit-font-smoothing: antialiased; }

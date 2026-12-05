@@ -3,7 +3,7 @@
 // Emails the customer that the order is on its way, or ready to pick up, once per order. Only the database knows
 // the secret it must send.
 import {
-  cashOnDelivery, configured, emailLayout, escapeHtml, isPickup, json, money, orderSummaryHtml, pickupWhen, readJson, rpc, sendEmail,
+  cashOnDelivery, configured, emailLayout, escapeHtml, isAbroad, isPickup, json, money, orderSummaryHtml, pickupWhen, readJson, rpc, sendEmail,
 } from '../store.mjs';
 
 export default async (req) => {
@@ -43,16 +43,19 @@ export default async (req) => {
     : '<p style="font-size:15px;line-height:1.6">There is nothing to pay on delivery.</p>';
   const trackUrl = order.courier_tracking_url && /^https:\/\//.test(order.courier_tracking_url) ? order.courier_tracking_url : '';
   const tracking = trackUrl
-    ? `<p style="margin:18px 0"><a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#1b3a2b;color:#f3ede2;
+    ? `<p style="margin:18px 0"><a href="${escapeHtml(trackUrl)}" style="display:inline-block;background:#0a3b2e;color:#f3ede2;
        padding:12px 22px;text-decoration:none;font-size:15px;letter-spacing:1px">Track your parcel</a></p>
        ${order.tracking_number ? `<p style="font-size:14px;line-height:1.6;color:#6b6b5f">Tracking number: ${escapeHtml(order.tracking_number)}</p>` : ''}`
     : order.tracking_number
-      ? `<p style="font-size:15px;line-height:1.6">Wakilni tracking number: <strong>${escapeHtml(order.tracking_number)}</strong></p>` : '';
+      ? `<p style="font-size:15px;line-height:1.6">${isAbroad(order) ? 'Tracking' : 'Wakilni tracking'} number: <strong>${escapeHtml(order.tracking_number)}</strong></p>` : '';
   const sent = await sendEmail({
     to: order.email,
     subject: `Your Siaram order ${order.reference} is on its way`,
     html: emailLayout(`Your order is on its way, ${order.customer_name.split(' ')[0]}!`,
-      `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> is packed and with our
+      isAbroad(order)
+        ? `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> has been shipped to
+           ${escapeHtml(order.country || 'you')}. Customs clearance, import duties and taxes in your country are paid by you.</p>${tracking}${orderSummaryHtml(order)}`
+        : `<p style="font-size:15px;line-height:1.6">Your order <strong>${escapeHtml(order.reference)}</strong> is packed and with our
        courier, Wakilni, who will collect it and contact you to arrange delivery. It usually arrives within 1&ndash;3 business days.</p>${tracking}${toPay}${orderSummaryHtml(order)}`),
   });
   if (!sent) {

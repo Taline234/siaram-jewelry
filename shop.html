@@ -120,7 +120,7 @@
 </header>
 <main id="main">
 
-<section class="page-hero">
+<section class="page-hero page-hero-compact">
   <div class="container">
     <span class="eyebrow">The Collection</span>
     <h1>Shop Siaram</h1>
@@ -148,13 +148,29 @@
       <button class="filter-btn" data-group="collection" data-filter="ocean">Ocean</button>
       <button class="filter-btn" data-group="collection" data-filter="arrow">Arrow</button>
     </div>
+    <div class="filter-refine" role="group" aria-label="Refine and sort">
+      <label class="refine"><span>Price</span><select data-refine="price">
+        <option value="">All prices</option><option value="0-400">Under $400</option><option value="400-500">$400&ndash;$500</option>
+        <option value="500-600">$500&ndash;$600</option><option value="600-">Over $600</option></select></label>
+      <label class="refine"><span>Stone</span><select data-refine="stone">
+        <option value="">All stones</option><option value="white">White zircon</option><option value="black">Black zircon</option>
+        <option value="coloured">Coloured zircon</option><option value="pearl">Freshwater pearls</option></select></label>
+      <label class="refine"><span>Gold</span><select data-refine="metal">
+        <option value="yellow">18k yellow gold</option><option value="rose">18k rose gold</option><option value="white">18k white gold</option></select></label>
+      <label class="refine"><span>Availability</span><select data-refine="stock">
+        <option value="">All pieces</option><option value="in">In stock (2&ndash;4 business days)</option></select></label>
+      <label class="refine"><span>Sort by</span><select data-refine="sort">
+        <option value="">Featured</option><option value="asc">Price: low to high</option><option value="desc">Price: high to low</option></select></label>
+    </div>
+    <p class="refine-note" hidden>Every piece can be made in 18k rose or white gold: made to order, ready in 3&ndash;4 weeks, with a 50% deposit by Whish.</p>
+    <p class="refine-empty" hidden>No pieces match these filters. <button type="button" class="link-btn refine-clear">Clear the filters</button></p>
     <p class="collection-intro" aria-live="polite"></p>
     <script type="application/json" id="collection-intros">{"equestrian": "Inspired by the bond between a horse and its rider, and the quiet strength, elegance and timeless spirit of the equestrian world.", "core": "Signature designs that embody the effortless elegance at the heart of Siaram Jewelry.", "fatima": "An enduring symbol reimagined through delicate details and contemporary elegance.", "geometric": "Clean lines and sculptural forms come together in a study of modern simplicity.", "celestial": "Inspired by the sun, moon and stars \u2014 a celebration of light in all its forms.", "ocean": "Fluid forms inspired by the beauty, movement and serenity of the sea.", "arrow": "Always moving forward. The arrow symbolises direction, determination and the courage to follow your own path."}</script>
 
     <h2 class="sr-only">Pieces</h2>
     <div class="product-grid">
 
-      <article class="product-card" data-category="necklaces" data-collection="equestrian">
+      <article class="product-card" data-category="necklaces" data-collection="equestrian" data-price="475" data-stones="white">
         <a href="product-horseshoe-necklace.html" class="product-media" data-photos="images/products/horseshoe-necklace-1.jpg,images/products/horseshoe-necklace-2.jpg,images/products/horseshoe-necklace-3.jpg"><img src="images/products/horseshoe-necklace-1.jpg" alt="Gold horseshoe pendant necklace with a long drop, worn with a green top" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Equestrian Collection</span>
@@ -168,7 +184,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="equestrian">
+      <article class="product-card" data-category="necklaces" data-collection="equestrian" data-price="500" data-stones="white black">
         <span class="card-badge">Bestseller</span>
         <a href="product-horseshoe-necklace-black-stone.html" class="product-media" data-photos="images/products/horseshoe-necklace-black-stone-1.jpg,images/products/horseshoe-necklace-black-stone-2.jpg,images/products/horseshoe-necklace-black-stone-3.jpg"><img src="images/products/horseshoe-necklace-black-stone-1.jpg" alt="Y-shaped gold necklace with a black zircon horseshoe, worn with a white top" loading="lazy" /></a>
         <div class="product-body">
@@ -183,7 +199,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="equestrian">
+      <article class="product-card" data-category="bracelets" data-collection="equestrian" data-price="350" data-stones="white black">
         <span class="card-badge">Bestseller</span>
         <a href="product-horseshoe-bracelet.html" class="product-media" data-photos="images/products/horseshoe-bracelet-1.jpg,images/products/horseshoe-bracelet-2.jpg,images/products/horseshoe-bracelet-3.jpg"><img src="images/products/horseshoe-bracelet-1.jpg" alt="Gold chain bracelet with a black zircon horseshoe and a white zircon, on the wrist" loading="lazy" /></a>
         <div class="product-body">
@@ -198,7 +214,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="equestrian">
+      <article class="product-card" data-category="rings" data-collection="equestrian" data-price="310" data-stones="white">
         <span class="card-badge">Bestseller</span>
         <a href="product-horseshoe-ring.html" class="product-media" data-photos="images/products/horseshoe-ring-1.jpg,images/products/horseshoe-ring-2.jpg,images/products/horseshoe-ring-3.jpg"><img src="images/products/horseshoe-ring-1.jpg" alt="Gold horseshoe ring set with pavé zircon, worn on the hand" loading="lazy" /></a>
         <div class="product-body">
@@ -213,7 +229,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="equestrian">
+      <article class="product-card" data-category="earrings" data-collection="equestrian" data-price="435" data-stones="white black">
         <span class="card-badge">Bestseller</span>
         <a href="product-horseshoe-chain-earrings.html" class="product-media" data-photos="images/products/horseshoe-chain-earrings-1.jpg,images/products/horseshoe-chain-earrings-2.jpg,images/products/horseshoe-chain-earrings-3.jpg"><img src="images/products/horseshoe-chain-earrings-1.jpg" alt="Gold horseshoe chain earring with a white zircon stud, worn on the ear" loading="lazy" /></a>
         <div class="product-body">
@@ -228,7 +244,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="equestrian">
+      <article class="product-card" data-category="rings" data-collection="equestrian" data-price="575" data-stones="white coloured">
         <a href="product-horse-eye-ring.html" class="product-media" data-photos="images/products/horse-eye-ring-1.jpg,images/products/horse-eye-ring-2.jpg,images/products/horse-eye-ring-3.jpg"><img src="images/products/horse-eye-ring-1.jpg" alt="Gold horse eye ring with a red zircon, worn on a hand resting on a horse" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Equestrian Collection</span>
@@ -242,7 +258,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="equestrian">
+      <article class="product-card" data-category="earrings" data-collection="equestrian" data-price="410" data-stones="white coloured">
         <a href="product-horse-eye-stud.html" class="product-media" data-photos="images/products/horse-eye-stud-1.jpg,images/products/horse-eye-stud-2.jpg,images/products/horse-eye-stud-3.jpg"><img src="images/products/horse-eye-stud-1.jpg" alt="Gold horse eye stud earring, worn on the ear" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Equestrian Collection</span>
@@ -256,7 +272,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="equestrian">
+      <article class="product-card" data-category="bracelets" data-collection="equestrian" data-price="450" data-stones="white coloured">
         <a href="product-horse-eye-bracelet.html" class="product-media" data-photos="images/products/horse-eye-bracelet-1.jpg"><img src="images/products/horse-eye-bracelet-1.jpg" alt="Gold horse eye bracelet laid out with other Siaram pieces" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Equestrian Collection</span>
@@ -270,7 +286,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="equestrian">
+      <article class="product-card" data-category="necklaces" data-collection="equestrian" data-price="605" data-stones="white coloured">
         <a href="product-horse-eye-necklace.html" class="product-media" data-photos="images/products/horse-eye-necklace-1.jpg,images/products/horse-eye-necklace-2.jpg,images/products/horse-eye-necklace-3.jpg"><img src="images/products/horse-eye-necklace-1.jpg" alt="Gold horse eye necklace worn in dappled light" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Equestrian Collection</span>
@@ -284,7 +300,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="core">
+      <article class="product-card" data-category="necklaces" data-collection="core" data-price="555" data-stones="white">
         <a href="product-curved-marquise-necklace.html" class="product-media" data-photos="images/products/curved-marquise-necklace-1.jpg,images/products/curved-marquise-necklace-2.jpg,images/products/curved-marquise-necklace-3.jpg"><img src="images/products/curved-marquise-necklace-1.jpg" alt="Gold curved marquise necklace set with zircon, worn with a white top" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Core Collection</span>
@@ -298,7 +314,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="core">
+      <article class="product-card" data-category="bracelets" data-collection="core" data-price="410" data-stones="white">
         <a href="product-curved-marquise-bracelet.html" class="product-media" data-photos="images/products/curved-marquise-bracelet-1.jpg,images/products/curved-marquise-bracelet-2.jpg,images/products/curved-marquise-bracelet-3.jpg"><img src="images/products/curved-marquise-bracelet-1.jpg" alt="Gold curved marquise bracelet on the wrist" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Core Collection</span>
@@ -312,7 +328,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="core">
+      <article class="product-card" data-category="earrings" data-collection="core" data-price="510" data-stones="white">
         <a href="product-curved-marquise-earrings.html" class="product-media" data-photos="images/products/curved-marquise-earrings-1.jpg,images/products/curved-marquise-earrings-2.jpg,images/products/curved-marquise-earrings-3.jpg"><img src="images/products/curved-marquise-earrings-1.jpg" alt="Gold curved marquise drop earrings displayed on a portrait vase" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Core Collection</span>
@@ -326,13 +342,13 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="core">
-        <a href="product-eye-necklace.html" class="product-media" data-photos="images/products/eye-necklace-1.jpg,images/products/eye-necklace-2.jpg,images/products/eye-necklace-3.jpg"><img src="images/products/eye-necklace-1.jpg" alt="Gold eye necklace with pearls and a turquoise centre, in warm light" loading="lazy" /></a>
+      <article class="product-card" data-category="necklaces" data-collection="core" data-price="555" data-stones="white coloured pearl">
+        <a href="product-eye-necklace.html" class="product-media" data-photos="images/products/eye-necklace-1.jpg,images/products/eye-necklace-2.jpg,images/products/eye-necklace-3.jpg"><img src="images/products/eye-necklace-1.jpg" alt="Gold eye necklace with pearls and a turquoise zircon centre, in warm light" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Core Collection</span>
           <h3><a href="product-eye-necklace.html">Nazar Necklace</a></h3>
           <span class="card-price" data-price-for="eye-necklace">$555.00</span>
-          <p>A delicate 18k yellow gold chain adorned with white freshwater pearls, with an eye-shaped pendant embellished with white zircons and a striking turquoise centre.</p>
+          <p>A delicate 18k yellow gold chain adorned with white freshwater pearls, with an eye-shaped pendant embellished with white zircons and a striking turquoise zircon centre.</p>
           <a class="product-link" href="product-eye-necklace.html">View Details</a>
           <a class="btn btn-contact" href="mailto:customerservice@siaramjewelry.com?subject=Enquiry%3A%20Nazar%20Necklace">
             Enquire by Email
@@ -340,7 +356,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="fatima">
+      <article class="product-card" data-category="earrings" data-collection="fatima" data-price="390" data-stones="pearl">
         <a href="product-fatima-pearl-earrings.html" class="product-media" data-photos="images/products/fatima-pearl-earrings-1.jpg,images/products/fatima-pearl-earrings-2.jpg,images/products/fatima-pearl-earrings-3.jpg"><img src="images/products/fatima-pearl-earrings-1.jpg" alt="Asymmetric gold Hamsa and pearl drop earrings, worn" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Hamsa Collection</span>
@@ -354,7 +370,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="fatima">
+      <article class="product-card" data-category="necklaces" data-collection="fatima" data-price="640" data-stones="pearl">
         <a href="product-fatima-necklace.html" class="product-media" data-photos="images/products/fatima-necklace-1.jpg,images/products/fatima-necklace-2.jpg,images/products/fatima-necklace-3.jpg"><img src="images/products/fatima-necklace-1.jpg" alt="Y-shaped gold Hamsa hand necklace with blue freshwater pearls, worn with a white shirt" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Hamsa Collection</span>
@@ -368,7 +384,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="fatima">
+      <article class="product-card" data-category="rings" data-collection="fatima" data-price="340" data-stones="white">
         <a href="product-fatima-ring.html" class="product-media" data-photos="images/products/fatima-ring-1.jpg,images/products/fatima-ring-2.jpg,images/products/fatima-ring-3.jpg"><img src="images/products/fatima-ring-1.jpg" alt="Minimal gold Hamsa ring worn by the sea" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Hamsa Collection</span>
@@ -382,7 +398,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="anklets" data-collection="fatima">
+      <article class="product-card" data-category="anklets" data-collection="fatima" data-price="400" data-stones="pearl">
         <a href="product-fatima-anklet.html" class="product-media" data-photos="images/products/fatima-anklet-1.jpg,images/products/fatima-anklet-2.jpg,images/products/fatima-anklet-3.jpg"><img src="images/products/fatima-anklet-1.jpg" alt="Gold Hamsa anklet with blue freshwater pearls, laid out with other pieces" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Hamsa Collection</span>
@@ -396,7 +412,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="geometric">
+      <article class="product-card" data-category="necklaces" data-collection="geometric" data-price="450" data-stones="white">
         <a href="product-v-pendant-necklace.html" class="product-media" data-photos="images/products/v-pendant-necklace-1.jpg,images/products/v-pendant-necklace-2.jpg,images/products/v-pendant-necklace-3.jpg"><img src="images/products/v-pendant-necklace-1.jpg" alt="Gold V pendant necklace with a white zircon drop, layered" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Geometric Collection</span>
@@ -410,7 +426,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="geometric">
+      <article class="product-card" data-category="necklaces" data-collection="geometric" data-price="450" data-stones="white">
         <a href="product-triangle-necklace.html" class="product-media" data-photos="images/products/triangle-necklace-1.jpg,images/products/triangle-necklace-2.jpg,images/products/triangle-necklace-3.jpg"><img src="images/products/triangle-necklace-1.jpg" alt="Gold open triangle necklace with a white zircon, on an open book" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Geometric Collection</span>
@@ -424,7 +440,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="geometric">
+      <article class="product-card" data-category="necklaces" data-collection="geometric" data-price="535" data-stones="white">
         <a href="product-v-bird-necklace.html" class="product-media" data-photos="images/products/v-bird-necklace-1.jpg,images/products/v-bird-necklace-2.jpg,images/products/v-bird-necklace-3.jpg"><img src="images/products/v-bird-necklace-1.jpg" alt="Gold V bird necklace set with white zircon, on an open book" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Geometric Collection</span>
@@ -438,7 +454,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="celestial">
+      <article class="product-card" data-category="bracelets" data-collection="celestial" data-price="620" data-stones="white">
         <a href="product-moon-star-handchain.html" class="product-media" data-photos="images/products/moon-star-handchain-1.jpg,images/products/moon-star-handchain-2.jpg,images/products/moon-star-handchain-3.jpg"><img src="images/products/moon-star-handchain-1.jpg" alt="Gold moon and star hand chain, worn with a white shirt" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -452,13 +468,13 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="celestial">
+      <article class="product-card" data-category="earrings" data-collection="celestial" data-price="410" data-stones="white black">
         <a href="product-moon-star-pendant-earring.html" class="product-media" data-photos="images/products/moon-star-pendant-earring-1.jpg,images/products/moon-star-pendant-earring-2.jpg,images/products/moon-star-pendant-earring-3.jpg"><img src="images/products/moon-star-pendant-earring-1.jpg" alt="Gold moon and star drop earring, worn by the sea" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
           <h3><a href="product-moon-star-pendant-earring.html">Celeste Drop Earrings</a></h3>
           <span class="card-price" data-price-for="moon-star-pendant-earring">$410.00</span><span class="card-sold-as">Pair</span>
-          <p>A white zircon stud drop earring in 18k yellow gold, with a star suspended from a gold chain and a moon set with a black stone.</p>
+          <p>A white zircon stud drop earring in 18k yellow gold, with a star suspended from a gold chain and a moon set with a black zircon.</p>
           <a class="product-link" href="product-moon-star-pendant-earring.html">View Details</a>
           <a class="btn btn-contact" href="mailto:customerservice@siaramjewelry.com?subject=Enquiry%3A%20Celeste%20Drop%20Earrings">
             Enquire by Email
@@ -466,7 +482,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="celestial">
+      <article class="product-card" data-category="earrings" data-collection="celestial" data-price="465" data-stones="white pearl">
         <a href="product-crescent-moon-earrings.html" class="product-media" data-photos="images/products/crescent-moon-earrings-1.jpg,images/products/crescent-moon-earrings-2.jpg"><img src="images/products/crescent-moon-earrings-1.jpg" alt="Gold crescent moon earrings with pearl drops" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -480,7 +496,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="celestial">
+      <article class="product-card" data-category="necklaces" data-collection="celestial" data-price="470" data-stones="white">
         <a href="product-star-moon-necklace.html" class="product-media" data-photos="images/products/star-moon-necklace-1.jpg,images/products/star-moon-necklace-2.jpg,images/products/star-moon-necklace-3.jpg"><img src="images/products/star-moon-necklace-1.jpg" alt="Y-shaped gold star and moon necklace displayed on a candle" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -494,7 +510,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="celestial">
+      <article class="product-card" data-category="rings" data-collection="celestial" data-price="430" data-stones="white">
         <a href="product-qamar-ring.html" class="product-media" data-photos="images/products/qamar-ring-1.jpg,images/products/qamar-ring-2.jpg,images/products/qamar-ring-3.jpg"><img src="images/products/qamar-ring-1.jpg" alt="Gold ring spelling qamar in Arabic, among white roses" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -508,13 +524,13 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="celestial">
+      <article class="product-card" data-category="rings" data-collection="celestial" data-price="340" data-stones="white">
         <a href="product-crescent-moon-ring.html" class="product-media" data-photos="images/products/crescent-moon-ring-1.jpg,images/products/crescent-moon-ring-2.jpg,images/products/crescent-moon-ring-3.jpg"><img src="images/products/crescent-moon-ring-1.jpg" alt="Gold open crescent moon ring with a zircon, on a wooden block" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
           <h3><a href="product-crescent-moon-ring.html">Lune Ring</a></h3>
           <span class="card-price" data-price-for="crescent-moon-ring">$340.00</span>
-          <p>A bold 18k yellow gold open crescent moon ring with a central stone detail.</p>
+          <p>A bold 18k yellow gold open crescent moon ring with a central white zircon.</p>
           <a class="product-link" href="product-crescent-moon-ring.html">View Details</a>
           <a class="btn btn-contact" href="mailto:customerservice@siaramjewelry.com?subject=Enquiry%3A%20Lune%20Ring">
             Enquire by Email
@@ -522,7 +538,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="celestial">
+      <article class="product-card" data-category="necklaces" data-collection="celestial" data-price="585" data-stones="white pearl">
         <a href="product-sun-necklace.html" class="product-media" data-photos="images/products/sun-necklace-1.jpg,images/products/sun-necklace-2.jpg,images/products/sun-necklace-3.jpg"><img src="images/products/sun-necklace-1.jpg" alt="Gold open sun necklace with a pearl, worn with a white shirt" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -536,13 +552,13 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="celestial">
+      <article class="product-card" data-category="rings" data-collection="celestial" data-price="570" data-stones="white">
         <a href="product-sun-ring.html" class="product-media" data-photos="images/products/sun-ring-1.jpg,images/products/sun-ring-2.jpg,images/products/sun-ring-3.jpg"><img src="images/products/sun-ring-1.jpg" alt="Gold sun ring set with white zircon, worn on the hand" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
           <h3><a href="product-sun-ring.html">Sol Ring</a></h3>
           <span class="card-price" data-price-for="sun-ring">$570.00</span>
-          <p>A radiant open ring in 18k yellow gold with a white zircon-set sun motif and a sweeping curved band of shining stones.</p>
+          <p>A radiant open ring in 18k yellow gold with a white zircon-set sun motif and a sweeping curved band of shining white zircons.</p>
           <a class="product-link" href="product-sun-ring.html">View Details</a>
           <a class="btn btn-contact" href="mailto:customerservice@siaramjewelry.com?subject=Enquiry%3A%20Sol%20Ring">
             Enquire by Email
@@ -550,7 +566,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="celestial">
+      <article class="product-card" data-category="earrings" data-collection="celestial" data-price="530" data-stones="white">
         <a href="product-sun-stud-earrings.html" class="product-media" data-photos="images/products/sun-stud-earrings-1.jpg,images/products/sun-stud-earrings-2.jpg,images/products/sun-stud-earrings-3.jpg"><img src="images/products/sun-stud-earrings-1.jpg" alt="Gold sun stud earring with white zircon, worn" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Celestial Collection</span>
@@ -564,7 +580,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="ocean">
+      <article class="product-card" data-category="bracelets" data-collection="ocean" data-price="355" data-stones="white pearl">
         <a href="product-seahorse-pearl-bracelet.html" class="product-media" data-photos="images/products/seahorse-pearl-bracelet-1.jpg,images/products/seahorse-pearl-bracelet-2.jpg,images/products/seahorse-pearl-bracelet-3.jpg"><img src="images/products/seahorse-pearl-bracelet-1.jpg" alt="Gold seahorse bracelet with white freshwater pearls, on the wrist" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Ocean Collection</span>
@@ -578,7 +594,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="ocean">
+      <article class="product-card" data-category="bracelets" data-collection="ocean" data-price="385" data-stones="pearl">
         <a href="product-wave-bracelet.html" class="product-media" data-photos="images/products/wave-bracelet-1.jpg,images/products/wave-bracelet-2.jpg,images/products/wave-bracelet-3.jpg"><img src="images/products/wave-bracelet-1.jpg" alt="Gold wave bracelet with a pearl, on the wrist" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Ocean Collection</span>
@@ -592,7 +608,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="necklaces" data-collection="arrow">
+      <article class="product-card" data-category="necklaces" data-collection="arrow" data-price="475" data-stones="white">
         <a href="product-arrow-necklace.html" class="product-media" data-photos="images/products/arrow-necklace-1.jpg,images/products/arrow-necklace-2.jpg,images/products/arrow-necklace-3.jpg"><img src="images/products/arrow-necklace-1.jpg" alt="Y-shaped gold arrow necklace worn with a black top" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Arrow Collection</span>
@@ -606,7 +622,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="bracelets" data-collection="arrow">
+      <article class="product-card" data-category="bracelets" data-collection="arrow" data-price="550" data-stones="white coloured">
         <a href="product-arrow-bracelet.html" class="product-media" data-photos="images/products/arrow-bracelet-1.jpg,images/products/arrow-bracelet-2.jpg,images/products/arrow-bracelet-3.jpg"><img src="images/products/arrow-bracelet-1.jpg" alt="Gold arrow bracelet with a red zircon, in warm light" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Arrow Collection</span>
@@ -620,7 +636,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="earrings" data-collection="arrow">
+      <article class="product-card" data-category="earrings" data-collection="arrow" data-price="499" data-stones="white coloured">
         <a href="product-arrow-earrings.html" class="product-media" data-photos="images/products/arrow-earrings-1.jpg,images/products/arrow-earrings-2.jpg,images/products/arrow-earrings-3.jpg"><img src="images/products/arrow-earrings-1.jpg" alt="Gold arrow threader earring, worn" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Arrow Collection</span>
@@ -634,7 +650,7 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="arrow">
+      <article class="product-card" data-category="rings" data-collection="arrow" data-price="595" data-stones="white black">
         <a href="product-arrow-open-ring.html" class="product-media" data-photos="images/products/arrow-open-ring-1.jpg,images/products/arrow-open-ring-2.jpg,images/products/arrow-open-ring-3.jpg"><img src="images/products/arrow-open-ring-1.jpg" alt="Gold open arrow ring with black and white zircons" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Arrow Collection</span>
@@ -648,8 +664,8 @@
         </div>
       </article>
 
-      <article class="product-card" data-category="rings" data-collection="arrow">
-        <a href="product-arrow-ring.html" class="product-media" data-photos="images/products/arrow-ring-1.jpg,images/products/arrow-ring-2.jpg,images/products/arrow-ring-3.jpg"><img src="images/products/arrow-ring-1.jpg" alt="Gold arrow ring with a coloured centre stone" loading="lazy" /></a>
+      <article class="product-card" data-category="rings" data-collection="arrow" data-price="690" data-stones="white coloured">
+        <a href="product-arrow-ring.html" class="product-media" data-photos="images/products/arrow-ring-1.jpg,images/products/arrow-ring-2.jpg,images/products/arrow-ring-3.jpg"><img src="images/products/arrow-ring-1.jpg" alt="Gold arrow ring with a red zircon centre" loading="lazy" /></a>
         <div class="product-body">
           <span class="product-cat">Arrow Collection</span>
           <h3><a href="product-arrow-ring.html">Sahm Ring</a></h3>

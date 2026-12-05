@@ -127,7 +127,9 @@ function billTo(order) {
   const lines = [order.customer_name];
   lines.push([order.street, order.building && `Building ${order.building}`, order.floor && `Floor ${order.floor}`].filter(Boolean).join(', '));
   // Sales recorded by the owner may have no address, or one typed on a single line.
-  if (order.city || order.governorate) lines.push([order.city, order.governorate, 'Lebanon'].filter(Boolean).join(', '));
+  if (order.city || order.governorate) {
+    lines.push([order.city, order.governorate, order.postal_code, order.country || 'Lebanon'].filter(Boolean).join(', '));
+  }
   lines.push(order.phone, order.email);
   return lines.filter(Boolean);
 }
@@ -259,7 +261,7 @@ export async function receiptPdf(order, when = new Date()) {
   const boxW = 240;
   const notes = [
     ['JEWELRY CARE:', 'Avoid contact with perfume, lotion and harsh chemicals. Store each piece separately.'],
-    ['EXCHANGE / RETURN POLICY:', 'In-stock pieces may be returned or exchanged within 14 days of delivery in original, unworn, undamaged condition. Made-to-order and custom pieces are final sale.'],
+    ['EXCHANGE / RETURN POLICY:', 'No returns, exchanges or refunds for a change of mind. If a piece arrives damaged, defective or incorrect, we exchange or refund it at our cost.'],
     ['', 'Please see our full terms and policies, including the care guide: siaramjewelry.com/returns.html'],
   ];
   const noteLines = [];

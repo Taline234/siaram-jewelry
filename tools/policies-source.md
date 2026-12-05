@@ -6,7 +6,7 @@
 
 Siaram Jewelry is operated by \[LEGAL OPERATOR NAME\], trading as Siaram Jewelry, at \[BUSINESS ADDRESS\], Lebanon. Registration details: \[REGISTRATION NUMBER AND PLACE, AS APPLICABLE\]. Contact us at customerservice@siaramjewelry.com or +961 76052068
 
-These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We currently accept orders for delivery within Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
+These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We accept orders for delivery within Lebanon, for delivery outside Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
 
 ## Our jewellery and product information
 
@@ -28,7 +28,7 @@ Please check your contact details, delivery address, size and order details. Tel
 
 ## Payment
 
-Website orders for pieces in stock are paid either in cash (to the courier on delivery, together with the courier's delivery fee, or when you pick up your order), or online by Whish payment link before dispatch or pick-up (by debit or credit card), in which case only the delivery fee, if any, is paid in cash to the courier. We send the order, or have it ready to pick up, once the payment link is paid. Gift-voucher credit is applied first.
+Website orders for pieces in stock are paid either in cash (to the courier on delivery, together with the courier's delivery fee, or when you pick up your order), or online by Whish payment link before dispatch or pick-up, in which case only the delivery fee, if any, is paid in cash to the courier. We send the order, or have it ready to pick up, once the payment link is paid. Gift-voucher credit is applied first.
 
 Pieces made to order (rose or white gold, a different stone or pearl, or a piece that is out of stock) are paid in two parts by Whish: a 50% deposit before production starts and the remaining 50% before delivery or pick-up. After you order, we send you a Whish payment link on WhatsApp for the deposit. Production starts once it clears. When the pieces are ready, we send you a second link for the remaining 50%. We do not take card payments, and we will never ask for card numbers or security codes. Custom and personalised pieces are paid the same way, as set out in our Custom orders policy.
 
@@ -94,7 +94,7 @@ Changes after submission may not be possible. We quote any additional cost and r
 
 ## Returns and customer supplied materials
 
-Bespoke, personalised and specifically altered pieces are not eligible for returns under our 14-day offer once production or alteration has begun, subject to any applicable legal rights. If such a piece arrives defective or damaged, we will agree a solution with you, which may include repair; if we send the wrong piece or materially depart from the approved design, we will send the correct piece at no extra cost. The Returns and Warranty policies apply to these problems.
+Bespoke, personalised and specifically altered pieces cannot be returned, exchanged or refunded for a change of mind, subject to any applicable legal rights. If such a piece arrives defective or damaged, we will agree a solution with you, which may include repair; if we send the wrong piece or materially depart from the approved design, we will send the correct piece at no extra cost. The Returns and Warranty policies apply to these problems.
 
 Before accepting your stone, we agree an intake record of its description, photographs, visible condition, declared value and proposed work. We explain identified risks before you authorise work. The stone remains yours.
 
@@ -106,15 +106,15 @@ We may photograph and share our pieces without identifying the customer. We will
 
 # Shipping and delivery
 
-*Last updated 4 December 2026*
+*Last updated 5 December 2026*
 
 ## Where we deliver
 
-We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted. We do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
+We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted, and outside Lebanon (see International orders below). Within Lebanon, we do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
 
 ## Pick-up
 
-Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday between 9 am and 5 pm; for pieces made to order, from four weeks ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
+Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday, between 10 am and 12 pm or between 2 pm and 4 pm; for pieces made to order, from four weeks ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
 
 ## Delivery estimates
 
@@ -132,7 +132,7 @@ Tracking is available when your order is dispatched. Please check the package on
 
 ## International orders
 
-We currently deliver within Lebanon only. When we deliver outside Lebanon, the international shipping fee is shown or confirmed before you place your order, and you pay it. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
+We ship outside Lebanon. Choose Delivery outside Lebanon at checkout and give your full address. We confirm the shipping cost and estimated delivery time with you on WhatsApp before you pay, and you pay it with your jewellery by Whish payment link; orders abroad cannot be paid in cash. We ship your order once it is paid; pieces made to order are shipped once the whole order is ready and paid. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
 
 If a parcel is refused, or not collected because these charges were not paid, and it is returned to us, we refund the price of the jewellery minus the original shipping fee, the cost of returning the parcel to us and any charges we incurred.
 
@@ -148,69 +148,57 @@ If an incorrect address, absence at an arranged delivery or refusal causes a fai
 
 # Returns and exchanges
 
-*Last updated 3 November 2026*
+*Last updated 5 December 2026*
 
-## Our 14 day offer
+## Change of mind
 
-For eligible ordinary pieces, including in-stock designs, you may request a refund or exchange within 14 calendar days after receiving your order. The offer applies to website, Instagram, WhatsApp, appointment and event purchases. The day after receipt or collection is day one. Return or exchange requests made after this 14-day period are not accepted under this policy. This cutoff does not apply to separate defect or warranty claims or override mandatory legal rights.
+We do not accept returns, exchanges or refunds because you changed your mind or no longer want a piece. This applies to every piece, including in-stock designs, earrings, made-to-order, custom and personalised pieces, and gift vouchers. Please check the size, length and details before you order; our size guide and our team on WhatsApp or by email are happy to help you choose.
 
-Under this voluntary offer, the piece must be unworn, unused, unaltered and undamaged, with its original packaging and proof of purchase. We accept an order reference together with information that allows us to verify the purchase if the receipt is unavailable.
-
-## Items outside the voluntary offer
-
-Our 14-day returns and exchanges policy excludes final-sale pieces: made-to-order pieces (rose or white gold, or a design that was out of stock when you ordered it), custom, personalised and engraved pieces, earrings (for hygiene reasons, earrings cannot be returned or exchanged), sale items or limited editions identified as final sale before purchase, and gift vouchers. We tell you a piece is final sale before you order it.
-
-These exclusions do not remove an applicable legal withdrawal right or remedies for a defective, incorrect or misdescribed piece. In particular, a sale or limited-edition label alone does not remove a legal withdrawal right.
+This does not affect your rights if a piece arrives damaged, defective or incorrect, our one-year warranty, or any legal withdrawal right described below.
 
 ## Legal withdrawal for qualifying distance purchases
 
-For qualifying purchases made at a distance, Lebanese law provides a ten-day withdrawal period from delivery, subject to its conditions and exceptions. Where this right applies, you may cancel and receive repayment, rather than being required to accept an exchange or store credit. Contact us using the same return process below; no special form is required.
-
-If a sale, limited-edition or other item is excluded from our voluntary 14-day offer but remains eligible for legal withdrawal, we will process a timely legal withdrawal and refund. Our additional packaging and five-day dispatch conditions do not override mandatory legal rights. Where our 14-day offer is more generous, you may use that offer instead.
+For qualifying purchases made at a distance, Lebanese law provides a ten-day withdrawal period from delivery, subject to its conditions and exceptions. Where this right applies, you may cancel and receive repayment, rather than being required to accept an exchange or store credit. Contact us using the same request process below; no special form is required.
 
 ## Defective damaged or incorrect arrivals
 
 Please inspect your order and tell us about a visible problem promptly, preferably within 48 hours. Include your order reference, a description and photographs where possible. We may need to inspect the piece before confirming the cause and remedy.
 
-If a piece arrives defective or damaged, including a bespoke or personalised piece, contact us and we will agree a solution with you, which may include repair. Defects and damage on arrival are not refunded, except where the law requires a refund. If we sent the wrong piece or materially departed from the approved design, we will send the correct piece at no extra cost to you.
+If an in-stock or made-to-order piece arrives damaged or defective, or we sent the wrong piece, you choose: we exchange it for the correct piece or another piece of your choice, or we refund it. If the piece you choose costs more, you pay the difference; if it costs less, we refund the difference. For a custom or personalised piece, we repair it or remake it to the approved design at no extra cost to you.
 
-We arrange prepaid return delivery for confirmed defects, damage on arrival or incorrect items and pay for the replacement delivery where applicable. Missing the requested 48-hour reporting period does not automatically remove a warranty or legal claim. Later-discovered manufacturing faults are handled under our Warranty and repairs policy.
+We arrange and pay for the return delivery and the delivery of the replacement. Missing the requested 48-hour reporting period does not automatically remove a warranty or legal claim. Later-discovered manufacturing faults are handled under our Warranty and repairs policy.
 
 # Returns and exchanges continued
 
 ## How to request a return
 
-Step 1. Contact us within 14 days of receiving your order, at customerservice@siaramjewelry.com or through the channel you used to order. Give your order reference, the piece you want to return and whether you would like a refund or an exchange. For a defective or incorrect piece, describe the problem and send photographs. You can also send all of this through our return and repair request form.
+Step 1. Contact us at customerservice@siaramjewelry.com, on WhatsApp or through the channel you used to order. Give your order reference, the piece, what is wrong with it, and whether you would like an exchange or a refund, with photographs where possible. You can also send all of this through our return and repair request form.
 
 Step 2. We reply with the return address and how to send the piece. Please do not send anything before you receive our instructions.
 
-Step 3. Pack the piece securely, with everything it came with. Do not wear it, and do not send gold jewellery through a service that does not accept it.
+Step 3. Pack the piece securely, with everything it came with. Do not send gold jewellery through a service that does not accept it.
 
-Step 4. Hand the parcel to the courier, or bring it to us by appointment, within five calendar days of receiving our instructions. Keep the collection or postage receipt. For a change-of-mind return, you arrange and pay for the return delivery; for a defective or incorrect piece, we arrange and pay for it.
+Step 4. We arrange the collection, or you bring the piece to us by appointment, within five calendar days of receiving our instructions. For a legal withdrawal, you return the piece in its original condition and packaging, and you pay the return delivery unless the law provides otherwise.
 
-Step 5. We inspect the piece and tell you the outcome in writing, then process your refund or exchange as described below.
+Step 5. We inspect the piece and tell you the outcome in writing, then send your exchange or process your refund as described below.
 
-If the fifth day is a public holiday or no agreed return service is available, contact us to arrange the next available day. A timely request is not lost because our reply is delayed, and a carrier delay after timely handover does not by itself invalidate your return. If the voluntary deadline is missed, we may decline that voluntary return; statutory claims remain available where they apply.
+A timely request is not lost because our reply is delayed, and a carrier delay after timely handover does not by itself invalidate your request.
 
 ## Inspection and repayment
 
-We aim to inspect returned pieces within three business days of receipt and tell you the outcome in writing. We may refuse or reduce a refund under our 14-day offer if the piece is not returned in its original good condition (unworn, undamaged and unaltered) with its original packaging. In that case we can send the piece back to you at your cost. If we believe a voluntary return does not meet its conditions, we will explain the reason and provide relevant photographs or other findings. We do not treat our assessment as removing your ability to challenge the outcome.
+We aim to inspect returned pieces within three business days of receipt and tell you the outcome in writing. If we find that the piece was damaged after delivery, for example by wear or an accident, we explain the reason, provide relevant photographs or other findings, and can offer a paid repair under our Warranty and repairs policy. We do not treat our assessment as removing your ability to challenge the outcome.
 
-We initiate approved refunds promptly and no later than 14 calendar days after the inspection decision, or earlier where the law requires. We will not delay an inspection or decision to avoid a repayment obligation. Your bank or payment provider may take additional time to display the funds.
+We initiate approved refunds promptly and no later than 14 calendar days after the inspection decision, or earlier where the law requires. Your bank or payment provider may take additional time to display the funds.
 
 Refunds normally go to the original purchaser using the original payment method. For cash purchases or a method that cannot accept a reversal, we will agree a cash refund or suitable transfer. We will not force a voucher or store credit in place of a monetary refund due to you.
 
 ## Delivery costs
 
-If you return a piece for any reason other than a defect or an incorrect item, for example because you changed your mind or no longer want it, you receive a refund for the piece, but you are responsible for all return costs: the return delivery, and any courier, customs or other fees involved. For an exchange, you also pay the delivery of the replacement. The original delivery fee is not refunded once delivery has been completed. Any delivery amount that must be refunded under applicable law will be refunded. We will explain any relevant charge before arranging it.
+For a damaged, defective or incorrect piece, we pay the return delivery and the delivery of the replacement. Where a refund is due for such a piece, it includes the price paid and the delivery charges attributable to it. If you paid the courier directly, provide the delivery receipt or other available evidence so we can reimburse you.
 
-For a confirmed defective, arrival-damaged or incorrect item, we arrange and pay for the necessary return and replacement delivery. Where a refund is due by law for such an item, it includes the price paid and the delivery charges attributable to it. If you paid the courier directly, provide the delivery receipt or other available evidence so we can arrange reimbursement.
+## Gifts and store credit
 
-## Exchanges gifts and store credit
-
-Exchanges depend on the desired design and size being available. If it is unavailable, you may choose another eligible piece or the refund available under this policy. If the replacement costs more, you pay the difference. If it costs less, we refund the difference or issue store credit if you choose it.
-
-A gift recipient may request an eligible exchange using a gift receipt or verifiable order reference. A monetary refund goes to the original purchaser. Store credit issued with the customer's agreement is valid for 12 months from issue, may be used across several purchases and does not cover delivery fees. We state its value and expiry when issued. Gift-voucher balances follow the separate six-month voucher rules.
+A gift recipient may request an exchange for a damaged, defective or incorrect piece using a gift receipt or verifiable order reference. A monetary refund goes to the original purchaser. Store credit, issued only if you ask for it instead of a refund, is valid for 12 months from issue, may be used across several purchases and does not cover delivery fees. We state its value and expiry when issued. Gift-voucher balances follow the separate six-month voucher rules.
 
 # Warranty and repairs
 

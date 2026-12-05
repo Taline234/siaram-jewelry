@@ -21,9 +21,9 @@ PAGES = [
     ("Terms and conditions", "terms.html", "Terms &amp; Conditions",
      "Terms for buying Siaram Jewelry pieces in Lebanon: product information, prices, orders, cash payment, accounts and your rights."),
     ("Shipping and delivery", "shipping.html", "Shipping &amp; Delivery",
-     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), or you can pick up for free by appointment. Delivery times, fees and claims."),
+     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), ships abroad, or you can pick up for free by appointment. Delivery times, fees and claims."),
     ("Returns and exchanges", "returns.html", "Returns &amp; Exchanges",
-     "Our 14-day returns and exchanges offer, legal withdrawal rights, and what to do if a piece arrives damaged, defective or incorrect."),
+     "No returns for a change of mind; what to do if a piece arrives damaged, defective or incorrect, and your legal withdrawal rights."),
     ("Warranty and repairs", "warranty.html", "Warranty &amp; Repairs",
      "Siaram Jewelry's one-year manufacturing warranty, what it covers, how claims are assessed, and paid repair and resizing services."),
     ("Custom orders", "custom-orders.html", "Custom Orders",
@@ -42,10 +42,9 @@ SUMMARIES = {
     "returns.html": """    <div class="policy-summary reveal">
       <h2>In short</h2>
       <ul>
-        <li><strong>Changed your mind?</strong> Return eligible in-stock pieces within 14 days of delivery, unworn and in their original packaging.</li>
-        <li><strong>Arrived damaged or wrong?</strong> Tell us, preferably within 48 hours, and we will put it right at our cost.</li>
-        <li><strong>Final sale:</strong> made-to-order, custom and personalised pieces, and gift vouchers.</li>
-        <li><strong>How:</strong> use our <a href="return-repair.html">return and repair request form</a> or WhatsApp us; the full policy is below.</li>
+        <li><strong>Changed your mind?</strong> We do not accept returns, exchanges or refunds for a change of mind, so please check sizes and details before you order.</li>
+        <li><strong>Arrived damaged or wrong?</strong> Tell us, preferably within 48 hours: we exchange it or refund it, as you prefer, and we pay the delivery both ways.</li>
+                <li><strong>How:</strong> use our <a href="return-repair.html">return and repair request form</a> or WhatsApp us; the full policy is below.</li>
       </ul>
     </div>
 """,
@@ -68,10 +67,8 @@ for line in SRC.splitlines():
 
 # Section headings in the document drop punctuation; restore it for display.
 HEADINGS = {
-    "Our 14 day offer": "Our 14-day offer",
     "Delayed lost or damaged deliveries": "Delayed, lost or damaged deliveries",
     "Defective damaged or incorrect arrivals": "Defective, damaged or incorrect arrivals",
-    "Exchanges gifts and store credit": "Exchanges, gifts and store credit",
     "Security children and policy changes": "Security, children and policy changes",
     "Marketing photographs and reviews": "Marketing, photographs and reviews",
     "One year manufacturing warranty": "One-year manufacturing warranty",

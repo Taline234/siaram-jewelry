@@ -70,15 +70,15 @@ RING_FIG = measure_fig(f"""<svg viewBox="0 0 240 220" role="img" aria-label="Mea
   <circle cx="120" cy="96" r="68" fill="none" stroke="#8a6a2f" stroke-width="1" opacity=".5"/>
   <rect x="20" y="168" width="200" height="30" rx="3" fill="#fbf7ef" stroke="#2a2a24" stroke-width="1"/>
   {''.join(f'<line x1="{30+i*9}" y1="168" x2="{30+i*9}" y2="{180 if i % 5 == 0 else 175}" stroke="#2a2a24" stroke-width="1"/>' for i in range(21))}
-  <line x1="62" y1="96" x2="178" y2="96" stroke="#1b3a2b" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
-  <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#1b3a2b"/></marker></defs>
-  <text x="120" y="88" text-anchor="middle" font-family="Jost, sans-serif" font-size="11" letter-spacing="1" fill="#1b3a2b">INSIDE DIAMETER</text>
+  <line x1="62" y1="96" x2="178" y2="96" stroke="#0a3b2e" stroke-width="1.5" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#0a3b2e"/></marker></defs>
+  <text x="120" y="88" text-anchor="middle" font-family="Jost, sans-serif" font-size="11" letter-spacing="1" fill="#0a3b2e">INSIDE DIAMETER</text>
 </svg>""", "Measure straight across the inside of a ring that fits, at the widest part.")
 
 BRACELET_FIG = measure_fig(f"""<svg viewBox="40 150 280 300" role="img" aria-label="A tape measure around the wrist, just above the wrist bone">
   <image href="images/sketches/hand.jpg" x="0" y="0" width="360" height="450"/>
   <ellipse cx="154" cy="312" rx="47" ry="9" fill="none" stroke="{GOLD}" stroke-width="5" stroke-dasharray="7 4"/>
-  <text x="214" y="316" font-family="Jost, sans-serif" font-size="13" letter-spacing="1" fill="#1b3a2b">WRIST</text>
+  <text x="214" y="316" font-family="Jost, sans-serif" font-size="13" letter-spacing="1" fill="#0a3b2e">WRIST</text>
 </svg>""", "Wrap the tape just above the wrist bone, then add 1&ndash;2 cm.")
 
 NECK_FIG = measure_fig(f"""<svg viewBox="0 120 362 330" role="img" aria-label="Necklace lengths drawn on a neck: 40, 45 and 50 cm">
@@ -86,13 +86,13 @@ NECK_FIG = measure_fig(f"""<svg viewBox="0 120 362 330" role="img" aria-label="N
   <path d="M120 225 Q181 300 242 225" fill="none" stroke="{GOLD}" stroke-width="3"/>
   <path d="M104 238 Q181 352 258 238" fill="none" stroke="{GOLD}" stroke-width="3" stroke-dasharray="6 4"/>
   <path d="M90 250 Q181 408 272 250" fill="none" stroke="{GOLD}" stroke-width="3" stroke-dasharray="2 4"/>
-  <g font-family="Jost, sans-serif" font-size="12" fill="#1b3a2b"><text x="186" y="276">40 cm</text><text x="186" y="314">45 cm</text><text x="186" y="344">50 cm</text></g>
+  <g font-family="Jost, sans-serif" font-size="12" fill="#0a3b2e"><text x="186" y="276">40 cm</text><text x="186" y="314">45 cm</text><text x="186" y="344">50 cm</text></g>
 </svg>""", "Where each chain length usually falls: 40, 45 and 50 cm.")
 
 ANKLE_FIG = measure_fig(f"""<svg viewBox="40 60 330 260" role="img" aria-label="A tape measure around the ankle, just above the ankle bone">
   <image href="images/sketches/foot.jpg" x="0" y="0" width="400" height="400"/>
   <ellipse cx="146" cy="204" rx="44" ry="9" fill="none" stroke="{GOLD}" stroke-width="5" stroke-dasharray="7 4"/>
-  <text x="196" y="180" font-family="Jost, sans-serif" font-size="13" letter-spacing="1" fill="#1b3a2b">ANKLE</text>
+  <text x="196" y="180" font-family="Jost, sans-serif" font-size="13" letter-spacing="1" fill="#0a3b2e">ANKLE</text>
 </svg>""", "Wrap the tape just above the ankle bone, then add 1&ndash;2 cm.")
 
 # ------------------------------------------------------------------ size guide

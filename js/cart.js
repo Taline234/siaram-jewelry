@@ -1,6 +1,7 @@
 // Cart page.
 import {
-  availabilityHtml, escapeHtml, getCart, lineKey, loadProducts, loadStock, money, optionsLabel, productPage, purchasable, setCart, storeEnabled,
+  availabilityHtml, escapeHtml, getCart, lineKey, loadProducts, loadStock, money, optionsLabel, productPage, purchasable, setCart, stockSplit,
+  storeEnabled,
 } from './store.js';
 
 const root = document.getElementById('store-root');
@@ -28,7 +29,7 @@ function render(products, stock) {
       <div class="cart-info">
         <a href="${productPage(line.slug)}" class="cart-name">${escapeHtml(p ? p.name : line.slug)}</a>
         <span class="cart-options">${optionsLabel(line)}</span>
-        ${ok ? availabilityHtml(stock, line) : ''}
+        ${ok ? availabilityHtml(stock, line, { choice: true }) : ''}
         ${ok ? `<span class="cart-unit">${money(p.price)} each</span>`
              : '<span class="form-error">No longer available online &mdash; please remove it.</span>'}
       </div>
@@ -43,7 +44,7 @@ function render(products, stock) {
     <aside class="summary-box">
       <h2>Order Summary</h2>
       <div class="summary-row"><span>Subtotal</span><span>${money(subtotal)}</span></div>
-      <p class="summary-note">Delivery within Lebanon and any gift voucher are added at checkout.</p>
+      <p class="summary-note">Delivery and any gift voucher are added at checkout.</p>
       ${blocked ? '<p class="form-error">Remove unavailable items to continue.</p>' : ''}
       <a href="checkout.html" class="btn btn-primary btn-block${blocked ? ' disabled' : ''}"
          ${blocked ? 'aria-disabled="true" tabindex="-1"' : ''}>Checkout</a>
@@ -54,6 +55,11 @@ function render(products, stock) {
     const key = el.dataset.key;
     el.querySelector('.qty-select').addEventListener('change', (e) => {
       setCart(getCart().map((i) => (lineKey(i) === key ? { ...i, quantity: Number(e.target.value) } : i)));
+      render(products, stock);
+    });
+    // "Only order the 1 in stock": keep just the pieces in stock, delivered in 2-4 business days.
+    el.querySelector('.order-ready')?.addEventListener('click', () => {
+      setCart(getCart().map((i) => (lineKey(i) === key ? { ...i, quantity: stockSplit(stock, i).ready } : i)));
       render(products, stock);
     });
     el.querySelector('.cart-remove').addEventListener('click', () => {

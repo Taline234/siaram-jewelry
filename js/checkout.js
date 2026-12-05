@@ -2,21 +2,26 @@
 // cash (on delivery or at pick-up) or a Whish payment link.
 import {
   apiUrl, availabilityHtml, escapeHtml, getCart, getClient, getSession, inStock, lineKey, loadProducts, loadStock, money,
-  optionsLabel, purchasable, setCart, storeEnabled,
+  optionsLabel, purchasable, setCart, stockSplit, storeEnabled,
 } from './store.js';
 
 const root = document.getElementById('store-root');
 const state = { voucher: null, areas: [], products: {}, session: null, addresses: [], stock: new Set() };
 
+// Countries for delivery outside Lebanon, from the phone country picker (js/phone.js).
+const COUNTRIES = [...new Set((window.siaramCountries || []).map((c) => c[1]).filter((n) => n !== 'Lebanon'))];
+
 const field = (name, label, attrs = '') => `<label class="field"><span>${label}</span>
   <input name="${name}" ${attrs} /></label>`;
 
-// Pick-up (fulfilment 'collection') is free and needs no address.
+// Pick-up (fulfilment 'collection') is free and needs no address. Delivery outside Lebanon ('international') is quoted
+// on WhatsApp and paid by Whish payment link with the jewellery; customs and import duties are paid by the customer.
 const collecting = () => root.querySelector('[name=fulfilment]:checked')?.value === 'collection';
+const abroad = () => root.querySelector('[name=fulfilment]:checked')?.value === 'international';
 
 // Pick-up dates: business days (Monday to Friday) from tomorrow, or from 4 weeks ahead when a piece is made to order
-// (place_order checks the same), and times within business hours (9 am to 5 pm, Lebanon time).
-const PICKUP_TIMES = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+// (place_order checks the same), and pick-up times (10 am to 12 pm and 2 pm to 4 pm, Lebanon time).
+const PICKUP_TIMES = ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00'];
 const timeLabel = (t) => { const h = Number(t.slice(0, 2)); return `${h > 12 ? h - 12 : h}:00 ${h < 12 ? 'am' : 'pm'}`; };
 // '2026-12-08' + '11:00' -> 'Tuesday 8 December at 11:00 am'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -42,15 +47,16 @@ function totals() {
   const cart = getCart();
   const subtotal = cart.reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
   const collect = collecting();
+  const intl = abroad();
   const gov = root.querySelector('[name=governorate]')?.value;
-  const area = collect ? { delivery_fee: 0 } : state.areas.find((a) => a.governorate === gov);
+  const area = collect ? { delivery_fee: 0 } : intl ? { delivery_fee: null } : state.areas.find((a) => a.governorate === gov);
   const fee = area ? area.delivery_fee : null;
   // Delivery is paid to the courier in cash, so neither the jewellery total nor a voucher covers it.
   const discount = state.voucher ? Math.min(state.voucher.balance, subtotal) : 0;
-  const made = cart.filter((i) => !inStock(state.stock, i))
-    .reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * i.quantity, 0);
-  const online = root.querySelector('[name=payment_method]:checked')?.value === 'whish';
-  return { cart, subtotal, fee, discount, collect, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
+  const made = cart.reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * stockSplit(state.stock, i).made, 0);
+  // Orders abroad are always paid by Whish payment link.
+  const online = intl || root.querySelector('[name=payment_method]:checked')?.value === 'whish';
+  return { cart, subtotal, fee, discount, collect, intl, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
 }
 
 // Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash (on delivery or at pick-up), or,
@@ -71,12 +77,12 @@ function renderPayment(t, feeKnown, toDriver) {
   if (!box) return;
   // The choice is only about the in-stock pieces: it goes when there are none left to pay (all made to order, or a voucher).
   const choice = root.querySelector('.pay-choice');
-  if (choice) choice.hidden = !t.inStock;
+  if (choice) choice.hidden = !t.inStock || t.intl;
   const fee = !t.areaChosen ? 'the delivery fee' : feeKnown ? `${money(t.fee)} delivery` : 'the delivery fee (confirmed before dispatch)';
   const parts = [];
   if (t.online) {
-    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before ${t.collect ? 'pick-up' : 'dispatch'}: ${money(t.online)}</strong><br /><span>For your
-      in-stock pieces. We send you the link on WhatsApp after you order; you can pay it by debit or credit card, without a Whish account.
+    parts.push(`<p class="pay-option"><span><strong>Whish payment link, before ${t.collect ? 'pick-up' : 'dispatch'}: ${money(t.online)}${t.intl ? ' plus shipping' : ''}</strong><br /><span>For your
+      in-stock pieces${t.intl ? ' and the shipping, which we confirm with you first' : ''}. We send you the Whish link on WhatsApp after you order.
       ${t.collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</span></span></p>`);
   }
   if (t.made) {
@@ -87,7 +93,11 @@ function renderPayment(t, feeKnown, toDriver) {
       deposit is paid and are final sale.</span></span></p>`);
   }
   const jewelleryCash = t.cash ? `${money(t.cash)} for your in-stock jewellery and ` : '';
-  if (t.collect) {
+  if (t.intl) {
+    parts.push(`<p class="pay-option"><span><strong>Shipping outside Lebanon: quoted on WhatsApp</strong><br /><span>We confirm the
+      shipping cost and delivery time with you on WhatsApp before you pay, and add the shipping to your Whish payment link.
+      Customs clearance, import duties and taxes in your country are paid by you.</span></span></p>`);
+  } else if (t.collect) {
     if (t.cash) {
       parts.push(`<p class="pay-option"><span><strong>Cash at pick-up: ${money(t.cash)}</strong><br /><span>Paid when you pick up
         your in-stock jewellery. Pick-up is free.${t.whish ? ' Pieces paid by Whish are not paid again.' : ''}</span></span></p>`);
@@ -112,15 +122,16 @@ function renderSummary() {
       <small class="summary-options">${optionsLabel(i)}</small>${availabilityHtml(state.stock, i)}</span><span>${money(p.price * i.quantity)}</span></div>`;
   }).join('');
   const feeKnown = t.areaChosen && t.fee !== null;
-  const delivery = t.collect ? 'Free' : !t.areaChosen ? 'Choose your area' : t.fee === null ? 'Confirmed before dispatch' : money(t.fee);
+  const delivery = t.collect ? 'Free' : t.intl ? 'Quoted on WhatsApp' : !t.areaChosen ? 'Choose your area' : t.fee === null ? 'Confirmed before dispatch' : money(t.fee);
   const toDriver = t.cash + (feeKnown ? Number(t.fee) : 0);
   const cashLabel = t.collect ? 'Total to pay in cash at pick-up' : `Total to pay in cash on delivery${feeKnown ? '' : ' (plus delivery)'}`;
-  const note = t.collect ? (t.cash ? 'You pay in cash when you pick up your order.' : '')
+  const note = t.intl ? 'Plus shipping, which we confirm with you on WhatsApp before you pay.'
+    : t.collect ? (t.cash ? 'You pay in cash when you pick up your order.' : '')
     : `You pay the driver in cash when your order arrives${feeKnown ? ', delivery included' : ''}.`;
   root.querySelector('.summary-lines').innerHTML = `${lines}
     <div class="summary-row summary-sub"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>
     ${t.discount ? `<div class="summary-row"><span>Gift voucher</span><span>&minus;${money(t.discount)}</span></div>` : ''}
-    <div class="summary-row"><span>${t.collect ? 'Pick-up' : 'Delivery'}</span><span>${delivery}</span></div>
+    <div class="summary-row"><span>${t.collect ? 'Pick-up' : t.intl ? 'Shipping' : 'Delivery'}</span><span>${delivery}</span></div>
     ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>${cashLabel}</span><span>${money(toDriver)}</span></div>` : ''}
     ${t.made ? `<div class="summary-row summary-total"><span>50% deposit by Whish before production</span><span>${money(t.deposit)}</span></div>
       <div class="summary-row summary-total"><span>By Whish before ${t.collect ? 'pick-up' : 'delivery'}</span><span>${money(t.rest + t.online)}</span></div>`
@@ -137,6 +148,10 @@ function syncFulfilment() {
   address.disabled = collect;
   root.querySelectorAll('.only-delivery').forEach((el) => { el.hidden = collect; });
   root.querySelectorAll('.only-collect').forEach((el) => { el.hidden = !collect; });
+  // Abroad: a country and postcode instead of a governorate, and no cash.
+  const intl = abroad();
+  root.querySelectorAll('.only-local').forEach((el) => { el.hidden = intl; el.querySelectorAll('select, input').forEach((f) => { f.disabled = intl; }); });
+  root.querySelectorAll('.only-intl').forEach((el) => { el.hidden = !intl; el.querySelectorAll('select, input').forEach((f) => { f.disabled = !intl; }); });
   root.querySelector('.pickup-fields').disabled = !collect;
   renderSummary();
 }
@@ -196,6 +211,9 @@ function renderForm(profile) {
           <label class="pay-option"><input type="radio" name="fulfilment" value="collection" />
             <span><strong>Pick up (free)</strong><br /><span>Collect your order from us on the day and at the time you choose. We
               message you on WhatsApp to confirm your time and send you the pick-up address.</span></span></label>
+          <label class="pay-option"><input type="radio" name="fulfilment" value="international" />
+            <span><strong>Delivery outside Lebanon</strong><br /><span>We confirm the shipping cost with you on WhatsApp before you
+              pay; paid by Whish payment link. Customs and import duties are paid by you.</span></span></label>
         </div>
         <fieldset class="pickup-fields contact-pref only-collect" hidden disabled>
           <legend>When would you like to pick it up?</legend>
@@ -207,13 +225,15 @@ function renderForm(profile) {
               <option value="">Choose&hellip;</option>
               ${PICKUP_TIMES.map((t) => `<option value="${t}">${timeLabel(t)}</option>`).join('')}</select></label>
           </div>
-          <p class="field-note">Monday to Friday, 9 am to 5 pm.${made ? ' Pieces made to order take 3&ndash;4 weeks, so the first dates are 4 weeks away.' : ''}
+          <p class="field-note">Monday to Friday, 10 am to 12 pm and 2 pm to 4 pm.${made ? ' Pieces made to order take 3&ndash;4 weeks, so the first dates are 4 weeks away.' : ''}
             We confirm your time on WhatsApp; if it doesn't suit us, we suggest another.</p>
         </fieldset>
       </fieldset>
 
       <fieldset class="delivery-fieldset"><legend>Delivery address</legend>
-        <p class="field-note">We deliver within Lebanon${closed.length ? `, except ${closed.map(escapeHtml).join(', ')}` : ''}, by Wakilni.
+        <p class="field-note only-intl" hidden>We ship your order abroad once it is paid. We confirm the shipping cost and delivery
+          time with you on WhatsApp before you pay. Customs clearance, import duties and taxes in your country are paid by you.</p>
+        <p class="field-note only-local">We deliver within Lebanon${closed.length ? `, except ${closed.map(escapeHtml).join(', ')}` : ''}, by Wakilni.
           In-stock pieces arrive in 2&ndash;3 business days in Beirut and nearby (Jnah to Dbayeh, up to Baabda) and
           3&ndash;4 business days elsewhere; pieces made to order in 3&ndash;4 weeks.
           The delivery fee is paid to the courier in cash. Your address also appears on your receipt.</p>
@@ -223,13 +243,17 @@ function renderForm(profile) {
             `<option value="${a.id}"${a === preferred ? ' selected' : ''}>${escapeHtml(a.label || a.street)}, ${escapeHtml(a.city)}${a.is_default ? ' (preferred)' : ''}</option>`).join('')}
             <option value="">Use a new address</option></select></label>` : ''}
         <div class="form-grid">
-          <label class="field"><span>Governorate</span><select name="governorate" required>
+          <label class="field only-local"><span>Governorate</span><select name="governorate" required>
             <option value="">Choose&hellip;</option>
             ${open.map((a) => `<option>${escapeHtml(a.governorate)}</option>`).join('')}</select></label>
+          <label class="field only-intl" hidden><span>Country</span><select name="country" required disabled>
+            <option value="">Choose&hellip;</option>
+            ${COUNTRIES.map((c) => `<option>${escapeHtml(c)}</option>`).join('')}</select></label>
           ${field('city', 'Town / area', 'required autocomplete="address-level2"')}
           ${field('street', 'Street', 'required autocomplete="address-line1"')}
           ${field('building', 'Building', 'autocomplete="address-line2"')}
           ${field('floor', 'Floor / apartment')}
+          <div class="only-intl" hidden>${field('postal_code', 'Postcode', 'autocomplete="postal-code" maxlength="20" disabled')}</div>
         </div>
         <label class="field"><span>Directions or notes (optional)</span><textarea name="notes" rows="2"></textarea></label>
         ${signedIn ? '<label class="check"><input type="checkbox" name="save_address" /> <span>Save this address to my account</span></label>' : ''}
@@ -263,13 +287,13 @@ function renderForm(profile) {
               class="only-delivery">Pay the driver in cash when your order arrives.</span><span class="only-collect" hidden>Pay in
               cash when you pick up your order.</span></span></label>
           <label class="pay-option"><input type="radio" name="payment_method" value="whish" />
-            <span><strong>Pay online by card (Whish payment link)</strong><br /><span>We send you a Whish payment link on WhatsApp;
-              pay it by debit or credit card, no Whish account needed. <span class="only-delivery">We send your order once it is
+            <span><strong>Pay online by Whish payment link</strong><br /><span>We send you a Whish payment link on WhatsApp.
+              <span class="only-delivery">We send your order once it is
               paid. The delivery fee is still paid in cash to the driver.</span><span class="only-collect" hidden>Your order is
               ready to pick up once it is paid.</span></span></span></label>
         </div>
         <div class="pay-details" aria-live="polite"></div>
-        <p class="field-note">We never ask for card details on this website: card payments go through Whish. You get an order received email now.<span class="only-delivery"> Tracking is available when your order is dispatched.</span></p>
+        <p class="field-note">Online payments are made by Whish payment link only. You get an order received email now.<span class="only-delivery"> Tracking is available when your order is dispatched.</span></p>
       </fieldset>
 
       <fieldset class="checkout-confirm">
@@ -278,10 +302,8 @@ function renderForm(profile) {
           <p class="terms-summary-title">Delivery and returns</p>
           <ul>
             <li>If we deliver your order, you pay the delivery fee. Pick-up is free. For international orders, you also pay customs clearance, import duties, taxes and any related fees.</li>
-            <li>If you return an eligible in-stock piece within 14 days because you no longer want it, you get a refund for the piece, but you pay all return costs, and the original delivery fee is not refunded. Made-to-order pieces are final sale.</li>
-            <li>Earrings are final sale: for hygiene reasons, they cannot be returned or exchanged.</li>
-            <li>If a piece arrives damaged, defective or incorrect, tell us, preferably within 48 hours, and we cover the return costs.</li>
-            <li>A refund may be refused or reduced if the piece is not returned in its original good condition and packaging.</li>
+            <li>We do not accept returns, exchanges or refunds for a change of mind, so please check sizes and details before you order.</li>
+            <li>If a piece arrives damaged, defective or incorrect, tell us, preferably within 48 hours: we exchange it or refund it, as you prefer, and we pay the delivery both ways.</li>
           </ul>
           <p>Full details and how to return a piece: <a href="shipping.html" target="_blank">Shipping</a> and
             <a href="returns.html" target="_blank">Returns</a>.</p>
@@ -314,6 +336,7 @@ function renderForm(profile) {
   form.elements.saved_address?.addEventListener('change', (e) =>
     fillAddress(state.addresses.find((a) => a.id === e.target.value)));
   form.elements.governorate.addEventListener('change', renderSummary);
+  form.elements.country.addEventListener('change', renderSummary);
   form.querySelectorAll('[name=fulfilment]').forEach((r) => r.addEventListener('change', syncFulfilment));
   form.querySelectorAll('[name=payment_method]').forEach((r) => r.addEventListener('change', renderSummary));
   form.elements.is_gift.addEventListener('change', (e) => {
@@ -357,18 +380,22 @@ function showConfirmation(order) {
     .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
   const pay = split(Number(order.total), made, order.payment_method === 'whish');
   const collect = order.fulfilment === 'collection';
+  const intl = order.fulfilment === 'international';
   const toPay = Number(order.total) <= 0
     ? '<p>Your gift voucher covers this order, so there is nothing more to pay for your jewellery.</p>'
     : `${pay.cash && collect ? `<p>You'll pay <strong>${money(pay.cash)}</strong> in cash when you pick up your order.</p>` : ''}
        ${pay.cash && !collect ? `<p>You'll pay <strong>${money(pay.cash + (order.delivery_fee == null ? 0 : Number(order.delivery_fee)))}</strong>
          in cash to the driver when your order arrives${order.delivery_fee == null ? '' : `, including ${money(order.delivery_fee)} delivery`}.</p>` : ''}
-       ${pay.online ? `<p>We'll send you a Whish payment link on WhatsApp for your in-stock pieces (<strong>${money(pay.online)}</strong>);
-         you can pay it by debit or credit card. ${collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</p>` : ''}
+       ${pay.online ? `<p>We'll send you a Whish payment link on WhatsApp for your in-stock pieces (<strong>${money(pay.online)}</strong>).
+         ${collect ? 'Your order is ready to pick up once it is paid.' : 'We send your order once it is paid.'}</p>` : ''}
        ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish in two parts: we'll send
          you a payment link on WhatsApp for the 50% deposit (<strong>${money(pay.deposit)}</strong>), and production starts once
          it is paid. The remaining <strong>${money(pay.rest)}</strong> is paid by Whish payment link before ${collect ? 'you pick up your order' : 'we deliver your order'}.
          They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
-  const handover = collect
+  const handover = intl
+    ? `<p>We'll confirm the shipping cost and delivery time with you on WhatsApp and add the shipping to your Whish payment link.
+        Customs clearance, import duties and taxes in your country are paid by you.</p>`
+    : collect
     ? `<p>Pick-up is free${order.pickup_date ? `, on <strong>${escapeHtml(pickupLabel(order))}</strong>` : ''}. We'll message you on WhatsApp to confirm your time and send you the pick-up address.</p>`
     : `<p>${order.delivery_fee === null || order.delivery_fee === undefined
         ? 'We\'ll confirm the delivery fee before dispatch; it is paid to the driver in cash.'
@@ -411,6 +438,7 @@ async function submit(e) {
   const data = Object.fromEntries(new FormData(form));
   // The same id is sent if this checkout is submitted again, so it can never create a second order.
   state.submissionId ||= crypto.randomUUID();
+  if (data.fulfilment === 'international') data.payment_method = 'whish';
   const payload = {
     ...data,
     submission_id: state.submissionId,
@@ -426,7 +454,7 @@ async function submit(e) {
     const body = await res.json();
     if (!res.ok) throw new Error(body.error);
 
-    if (state.session && data.save_address) {
+    if (state.session && data.save_address && data.fulfilment === 'delivery') {
       const client = await getClient();
       await client.from('addresses').insert({
         recipient_name: data.customer_name, phone: data.phone, governorate: data.governorate, city: data.city,
