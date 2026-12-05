@@ -168,7 +168,7 @@ export const CATALOGUE = {
     "name": "Nazar Necklace",
     "category": "Necklaces",
     "collection": "Core",
-    "stone": "Turquoise stone (centre), white zircon",
+    "stone": "Turquoise zircon (centre), white zircon",
     "other": "White freshwater pearls",
     "details": [
       [
