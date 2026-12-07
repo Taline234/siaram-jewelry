@@ -2751,3 +2751,18 @@ main:focus { outline: none; }
   .refine select { padding: 8px; font-size: 0.82rem; }
   .refine-note, .refine-empty { margin: -6px 0 16px; }
 }
+
+/* First-order offer pop-up (js/store.js setupOfferPopup) */
+.offer-dialog { border: 0; border-radius: 12px; padding: 38px 32px 24px; background: var(--ivory); color: var(--ink); text-align: center; width: min(420px, calc(100vw - 32px)); box-shadow: 0 30px 70px rgba(10, 59, 46, 0.25); }
+.offer-dialog::backdrop { background: rgba(10, 59, 46, 0.45); }
+.offer-close { position: absolute; top: 10px; right: 14px; background: none; border: 0; font-size: 1.8rem; line-height: 1; color: var(--green-mid); cursor: pointer; }
+.offer-kicker { font-family: var(--font-script); font-size: 1.6rem; color: var(--gold); margin: 0; }
+.offer-dialog h2 { font-family: var(--font-serif); font-weight: 500; font-size: 1.9rem; color: var(--green-deep); margin: 4px 0 10px; }
+.offer-text { font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.55; margin: 0 0 18px; }
+.offer-form { display: grid; gap: 10px; }
+.offer-form input[type=email] { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-family: var(--font-sans); background: #fff; }
+.offer-form .btn { width: 100%; justify-content: center; text-align: center; }
+.offer-form .newsletter-msg { color: var(--green-mid); margin: 0; }
+.offer-consent { font-family: var(--font-sans); font-size: 0.72rem; line-height: 1.6; color: var(--green-mid); margin: 0; }
+.offer-consent a { color: inherit; text-decoration: underline; }
+.offer-no { margin-top: 12px; font-family: var(--font-sans); font-size: 0.85rem; }

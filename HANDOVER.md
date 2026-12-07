@@ -27,6 +27,9 @@ on it and say "read HANDOVER.md first".
   for 10% off the jewellery (not delivery) in one first website order, valid 30 days (from the launch day for codes given
   before it: set `store_settings.launch_date` on launch day). Refused for anyone whose full name, phone or email is on a past order or
   on the Customers tab of the finance workbook (copied to `past_customers` by `workbook-sync`). Schema: "welcome codes".
+  A "10% off your first order" pop-up (js/store.js `setupOfferPopup`) offers the same sign-up once the visitor scrolls
+  or after 12 seconds; not on cart, checkout, account or unsubscribe; never again after a sign-up, and not for 14 days after
+  it is closed (localStorage `siaram-offer-popup`). Its sign-ups are saved with source `popup:<page>`.
 - Customers must be 18+ (tick box); birthday optional. Marketing by email/WhatsApp is opt-in.
 - Gift vouchers: from $100, valid 6 months, jewellery only. Inactive accounts: reminder at 12 months,
   deletion notice at 24 months, deleted 30 days later; orders are kept.

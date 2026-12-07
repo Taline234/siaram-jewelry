@@ -18,6 +18,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm', (route) =>
   route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(new URL('./supabase.esm.js', import.meta.url)) }));
+// The 10% offer pop-up is tested on its own below; keep it out of the way of the main flow.
+await ctx.addInitScript(() => { try { if (!localStorage.getItem('siaram-offer-popup')) localStorage.setItem('siaram-offer-popup', 'subscribed'); } catch {} });
 const errors = [];
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
@@ -79,6 +81,61 @@ const unsubLink = welcome[0].html.match(/unsubscribe\.html\?t=([0-9a-f-]{36})/)[
 const welcomeCode = welcome[0].html.match(/WELCOME10-[A-Z2-9]{6}/)?.[0];
 assert.ok(welcomeCode, 'the welcome email gives a 10% first-order code');
 await setState({ emails: [] });
+
+{
+  // A first visit: the "10% off your first order" pop-up appears once the visitor scrolls.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx2.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(new URL('./supabase.esm.js', import.meta.url)) }));
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', (e) => errors.push(e.message));
+  const scrollDown = () => p2.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.6));
+  await p2.goto(`${ORIGIN}/cart.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'no pop-up on the cart page');
+  await p2.goto(`${ORIGIN}/shop.html`);
+  await p2.waitForSelector('.nav-store');
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'not straight away');
+  await scrollDown();
+  await p2.waitForSelector('.offer-dialog[open]');
+  assert.match(await p2.locator('.offer-dialog h2').textContent(), /10% off your first order/);
+  await p2.screenshot({ path: `${SHOTS}/offer-popup.png` });
+  await p2.click('.offer-dialog .offer-no');
+  assert.equal(await p2.locator('.offer-dialog').count(), 0);
+  assert.match(await p2.evaluate(() => localStorage.getItem('siaram-offer-popup')), /^closed:\d+$/);
+  await p2.reload();
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'closed: not shown again for a while');
+
+  await p2.evaluate(() => localStorage.clear());
+  await p2.goto(`${ORIGIN}/about.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForSelector('.offer-dialog[open]');
+  await p2.fill('.offer-dialog [name=email]', 'popup@example.com');
+  await p2.click('.offer-dialog button[type=submit]');
+  await p2.waitForFunction(() => /10% code/.test(document.querySelector('.offer-dialog .newsletter-msg').textContent));
+  const [ps] = await q("select status, source from newsletter_subscribers where email = 'popup@example.com'");
+  assert.equal(ps.status, 'subscribed');
+  assert.equal(ps.source, 'popup:about.html');
+  const mails = (await setState({})).emails.filter((e) => e.to === 'popup@example.com' || String(e.to).includes('popup@example.com'));
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].html, /WELCOME10-[A-Z2-9]{6}/, 'the pop-up sign-up gets its code by email');
+  await setState({ emails: [] });
+  await p2.click('.offer-dialog .offer-close');
+  assert.equal(await p2.evaluate(() => localStorage.getItem('siaram-offer-popup')), 'subscribed');
+  await p2.goto(`${ORIGIN}/index.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'never again after signing up');
+  await ctx2.close();
+}
+step('the 10% pop-up shows on scroll (not on the cart), stays away after "No thanks", and a sign-up gets the code by email');
 step('home shows the horseshoe bestsellers; the sign-up saves the email once, with its consent wording, and sends a welcome email');
 
 await page.goto(`${ORIGIN}/unsubscribe.html?t=${unsubLink}`);
@@ -712,7 +769,7 @@ console.log('   browser storage:', JSON.stringify(storage), 'cookies:', cookies.
 assert.equal(cookies.length, 0);
 assert.equal(storage.cookie, '');
 assert.deepEqual(storage.session, []);
-assert.ok(storage.keys.every((k) => ['siaram-cart', 'siaram-last-active'].includes(k) || /^sb-[\w.-]+-auth-token$/.test(k)), storage.keys.join());
+assert.ok(storage.keys.every((k) => ['siaram-cart', 'siaram-last-active', 'siaram-offer-popup'].includes(k) || /^sb-[\w.-]+-auth-token$/.test(k)), storage.keys.join());
 step('browser storage matches the Privacy Policy register (no cookies)');
 
 await page.goto(`${ORIGIN}/account.html#details`);
