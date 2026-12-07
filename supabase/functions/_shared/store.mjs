@@ -134,8 +134,10 @@ export async function sendEmail({ to, subject, html, replyTo, attachments, heade
 // How a website order is paid: made-to-order pieces by Whish (50% deposit, then 50% before delivery or pick-up); in-stock pieces in cash on delivery, or by
 // Whish payment link before dispatch when the customer chose to pay online (payment_method 'whish').
 export function paymentSplit(order) {
+  // After any percentage discount (a first-order code, or one given on a recorded sale), worked out per line.
+  const pct = Number(order.discount_percent) || 0;
   const madePrice = (order.items || []).filter((i) => i.made_to_order)
-    .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
+    .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity - Math.round(Number(i.unit_price) * i.quantity * pct) / 100, 0);
   const total = Number(order.total);
   const inStock = Math.max(total - madePrice, 0);
   const online = order.payment_method === 'whish' && (order.channel || 'Website') === 'Website';
@@ -151,7 +153,7 @@ function itemOptions(i) {
   const parts = [METALS[i.metal] || METALS.yellow];
   if (i.size) parts.push(i.size);
   if (i.stone) parts.push(`Made with ${i.stone} (we confirm the stone, availability and price with you before production)`);
-  parts.push(i.made_to_order ? 'Made to order (3–4 weeks, paid by Whish)' : 'In stock');
+  parts.push(i.made_to_order ? 'Made to order (usually 7–10 days, up to 2–3 weeks in busy seasons; paid by Whish)' : 'In stock');
   // Earrings are final sale for hygiene reasons.
   if (CATALOGUE[i.sku]?.category === 'Earrings') parts.push('Final sale: earrings cannot be returned or exchanged (hygiene)');
   return `<br><span style="font-size:13px;color:#6b665a">${parts.map(escapeHtml).join(' &middot; ')}</span>`;
@@ -159,15 +161,16 @@ function itemOptions(i) {
 
 // For the shop's email: one row per piece, in the order of the blue columns on the finance
 // workbook's Sales tab, so each order can be typed (or pasted cell by cell) straight in.
-// In-stock pieces are paid in cash, made-to-order ones by Whish. Cash Received Now stays 0 until the money arrives.
+// Made-to-order pieces are paid by Whish; in-stock ones as the customer chose (cash, or Whish). Cash Received Now stays 0 until the money arrives.
 export function financeRowsHtml(order, today = new Date()) {
   const date = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Beirut', day: '2-digit', month: '2-digit', year: 'numeric' }).format(today);
-  const head = ['Invoice #', 'Sale Date', 'Customer', 'Sales Channel', 'SKU', 'Qty', 'Agreed Unit Price', 'Payment Method',
+  const head = ['Invoice #', 'Sale Date', 'Customer', 'Sales Channel', 'SKU', 'Qty', 'Agreed Unit Price', 'Discount Type', 'Discount Value', 'Payment Method',
     'Cash Received Now', 'Gift Voucher Code', 'Paid by Voucher ($)'];
   const cell = 'padding:4px 8px;border:1px solid #d9d2c3;font-size:12px;white-space:nowrap';
   const rows = (order.items || []).map((i, n) => [
     order.reference, date, order.customer_name, 'Website', i.sku || '', i.quantity, Number(i.unit_price).toFixed(2),
-    i.made_to_order ? 'Whish' : 'Cash', '0',
+    'Percentage', Number(order.discount_percent) ? String(Number(order.discount_percent) / 100) : '0',
+    i.made_to_order || order.payment_method === 'whish' ? 'Whish' : 'Cash', '0',
     n === 0 && Number(order.voucher_amount) > 0 ? order.voucher_code : '',
     n === 0 && Number(order.voucher_amount) > 0 ? Number(order.voucher_amount).toFixed(2) : '',
   ]);
@@ -225,6 +228,9 @@ export function orderSummaryHtml(order, { sku = false } = {}) {
     .map((i) => `<tr><td style="padding:6px 0">${sku && i.sku ? `${escapeHtml(i.sku)} &middot; ` : ''}${escapeHtml(i.name)} &times; ${i.quantity}${itemOptions(i)}</td>
       <td align="right" style="padding:6px 0">${money(i.unit_price * i.quantity)}</td></tr>`)
     .join('');
+  const off = Number(order.discount_amount) > 0
+    ? `<tr><td style="padding:6px 0">${(order.channel || 'Website') === 'Website' ? 'First order' : 'Discount'} ${Number(order.discount_percent)}% off</td>
+       <td align="right" style="padding:6px 0">&minus;${money(order.discount_amount)}</td></tr>` : '';
   const voucher = Number(order.voucher_amount) > 0
     ? `<tr><td style="padding:6px 0">Gift voucher ${escapeHtml(order.voucher_code)}</td>
        <td align="right" style="padding:6px 0">&minus;${money(order.voucher_amount)}</td></tr>` : '';
@@ -233,6 +239,7 @@ export function orderSummaryHtml(order, { sku = false } = {}) {
   return `<table role="presentation" width="100%" style="font-size:15px;border-top:1px solid #e3dccd;border-bottom:1px solid #e3dccd;margin:8px 0 18px">
 ${rows}
 <tr><td style="padding:6px 0;border-top:1px solid #e3dccd">Subtotal</td><td align="right" style="padding:6px 0;border-top:1px solid #e3dccd">${money(order.subtotal)}</td></tr>
+${off}
 ${voucher}
 ${payRows(order)}
 </table>
@@ -249,7 +256,7 @@ export function paymentInstructionsHtml(order) {
   const { cash, whish, made, online, deposit, rest } = paymentSplit(order);
   const madeLine = (when) => p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish in two parts: we will
 send you a payment link on WhatsApp for the 50% deposit (<strong>${money(deposit)}</strong>), and production starts once it is
-paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment link before ${when}. They take 3–4 weeks and are final sale.`);
+paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment link before ${when}. They are usually ready in 7–10 days (up to 2–3 weeks in busy seasons) and are final sale.`);
   const p = (html) => `<p style="font-size:15px;line-height:1.6">${html}</p>`;
   if (isPickup(order)) {
     return (cash ? p(`You will pay <strong>${money(cash)}</strong> in cash when you pick up your order.`) : '')

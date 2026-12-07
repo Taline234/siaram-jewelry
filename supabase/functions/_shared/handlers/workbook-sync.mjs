@@ -94,16 +94,28 @@ export async function syncWorkbook(orders, token) {
   }
 
   // ---- Customers
-  const customers = await readRange(token, `${tab(customersTab)}!A1:A`);
+  const customers = await readRange(token, `${tab(customersTab)}!A1:G`);
   const nameHead = headingRow(customers, 'Name', customersTab);
   const known = new Set();
   let lastCustomer = nameHead + 1;
+  // The name, phone and email of everyone on the Customers tab: they have bought before, so the 10% first-order code
+  // (welcome codes) is refused for them. Found by heading, Phone (B) and Email (D) by default.
+  const heads = (customers[nameHead] || []).map((h) => String(h || '').trim().toLowerCase());
+  const phoneCol = heads.indexOf('phone') >= 0 ? heads.indexOf('phone') : 1;
+  const emailCol = heads.indexOf('email') >= 0 ? heads.indexOf('email') : 3;
+  const contacts = [];
   customers.forEach((r, i) => {
     const name = String(r[0] || '').trim().toLowerCase();
-    if (i <= nameHead || !name) return;
+    if (i <= nameHead) return;
+    const phone = String(r[phoneCol] || '').trim();
+    const email = String(r[emailCol] || '').trim();
+    const fullName = String(r[0] || '').trim();
+    if (fullName || phone || email) contacts.push({ name: fullName, phone, email });
+    if (!name) return;
     known.add(name);
     lastCustomer = Math.max(lastCustomer, i + 1);
   });
+  await rpc('set_past_customers', { p: contacts });
   for (const row of customerRows(orders.filter((o) => o.status !== 'cancelled')).slice(1)) {
     const name = String(row[0] || '').trim().toLowerCase();
     if (!name || known.has(name)) continue;

@@ -18,11 +18,18 @@ on it and say "read HANDOVER.md first".
   All 18k yellow gold with zircon; the Seahorse Bracelet has zircon and pearls. Coloured stones (red,
   turquoise, black) are described as in the catalogue — **still to confirm whether they are zircon**.
 - Categories: Necklaces, Earrings, Rings, Bracelets (the Celeste Handchain is a bracelet), Anklets.
-- Delivery: Lebanon (**not South Lebanon**), or outside Lebanon (checkout option 'Delivery outside Lebanon': you quote the shipping on WhatsApp and add it to the Whish link; never booked with Wakilni); or free pick-up by appointment (chosen at checkout; the address is sent on WhatsApp). The courier is Wakilni,
+- Delivery: Lebanon (**not South Lebanon**), (delivery outside Lebanon is built but switched off: `INTERNATIONAL` in `js/checkout.js`; checkout option 'Delivery outside Lebanon': you quote the shipping on WhatsApp and add it to the Whish link; never booked with Wakilni); or free pick-up by appointment (chosen at checkout; the address is sent on WhatsApp). The courier is Wakilni,
   but **the courier is not named anywhere on the site** (owner's choice).
 - Payment: in-stock pieces are **cash** (to the courier on delivery, or at pick-up) or a Whish payment link; made-to-order,
   custom and personalised pieces are a 50% deposit (Whish link on WhatsApp) and 50% before delivery or pick-up. Pick-up:
   the customer picks a weekday and a time (10 am, 11 am, 12 pm, 2 pm, 3 pm or 4 pm) at checkout. Gift-voucher credit is applied first. The delivery fee is always paid to the courier in cash, never by voucher.
+- 10% off a first order: each new mailing-list subscriber gets their own code (`WELCOME10-XXXXXX`) in the welcome email,
+  for 10% off the jewellery (not delivery) in one first website order, valid 30 days (from the launch day for codes given
+  before it: set `store_settings.launch_date` on launch day). Refused for anyone whose full name, phone or email is on a past order or
+  on the Customers tab of the finance workbook (copied to `past_customers` by `workbook-sync`). Schema: "welcome codes".
+  A "10% off your first order" pop-up (js/store.js `setupOfferPopup`) offers the same sign-up once the visitor scrolls
+  or after 12 seconds; not on cart, checkout, account or unsubscribe; never again after a sign-up, and not for 14 days after
+  it is closed (localStorage `siaram-offer-popup`). Its sign-ups are saved with source `popup:<page>`.
 - Customers must be 18+ (tick box); birthday optional. Marketing by email/WhatsApp is opt-in.
 - Gift vouchers: from $100, valid 6 months, jewellery only. Inactive accounts: reminder at 12 months,
   deletion notice at 24 months, deleted 30 days later; orders are kept.

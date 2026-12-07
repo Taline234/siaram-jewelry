@@ -458,7 +458,7 @@ MTO_DIALOG = """          <dialog class="size-guide mto-dialog" id="alt-stone-di
             <button type="button" class="size-guide-close" aria-label="Cancel">&times;</button>
             <h2 id="alt-stone-title">Made to order: please confirm</h2>
             <div id="alt-stone-text">
-              <p>With <strong class="alt-stone-choice">a different stone</strong>, this piece is made to order for you. Please allow 3 to 4 weeks.</p>
+              <p>With <strong class="alt-stone-choice">a different stone</strong>, this piece is made to order for you: usually 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons (Christmas and before summer).</p>
               <p class="size-guide-note">We will contact you to confirm the stone, its availability and the price before anything is made.
                 Made-to-order pieces are paid by Whish payment link: a 50% deposit before production and 50% before delivery or pick-up. They are final sale.</p>
             </div>
@@ -525,8 +525,8 @@ def options_html(p):
 {metals}
             </div>
           </fieldset>
-{size}{necklace_guide}{alt_stone_html(p)}          <p class="made-to-order-note" data-metal-note="yellow">If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks. In-stock pieces are paid in cash on delivery or at pick-up, or online.</p>
-          <p class="made-to-order-note" data-metal-note="other" hidden>18k rose and white gold are made to order: allow 3 to 4 weeks.</p>
+{size}{necklace_guide}{alt_stone_html(p)}          <p class="made-to-order-note" data-metal-note="yellow">If this piece is out of stock in yellow gold, it is made to order: usually 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons (Christmas and before summer). In-stock pieces are paid in cash on delivery or at pick-up, or online.</p>
+          <p class="made-to-order-note" data-metal-note="other" hidden>18k rose and white gold are made to order: usually 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons (Christmas and before summer).</p>
           <p class="made-to-order-terms">Made-to-order pieces, including any piece with a different stone or pearl, are paid by Whish
             payment link: a 50% deposit before production and 50% before delivery or pick-up. They are final sale. A different stone or pearl is confirmed with you first.</p>
         </div>
@@ -598,7 +598,7 @@ def guide_dialog(p):
 {rows}
     </tbody>
   </table>
-  <p class="size-guide-note">Between two sizes? Choose the larger one. If your size is out of stock, it may take 3 to 4 weeks to make.</p>
+  <p class="size-guide-note">Between two sizes? Choose the larger one. If your size is out of stock, it is made for you: usually 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons.</p>
 </dialog>
 
 """
@@ -622,7 +622,7 @@ def guide_dialog(p):
         <tr><td>20 cm</td><td>21 cm</td><td>22 cm</td></tr>
     </tbody>
   </table>
-  <p class="size-guide-note">Our standard chain is adjustable, so it fits a range of wrists. For a length outside that range, choose it from the list. If it is out of stock, it may take 3 to 4 weeks to make.</p>
+  <p class="size-guide-note">Our standard chain is adjustable, so it fits a range of wrists. For a length outside that range, choose it from the list. If it is out of stock, it is made for you: usually 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons.</p>
 </dialog>
 
 """
@@ -771,7 +771,7 @@ REFINE = '''    <div class="filter-refine" role="group" aria-label="Refine and s
       <label class="refine"><span>Sort by</span><select data-refine="sort">
         <option value="">Featured</option><option value="asc">Price: low to high</option><option value="desc">Price: high to low</option></select></label>
     </div>
-    <p class="refine-note" hidden>Every piece can be made in 18k rose or white gold: made to order, ready in 3&ndash;4 weeks, with a 50% deposit by Whish.</p>
+    <p class="refine-note" hidden>Every piece can be made in 18k rose or white gold: made to order, usually ready in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons), with a 50% deposit by Whish.</p>
     <p class="refine-empty" hidden>No pieces match these filters. <button type="button" class="link-btn refine-clear">Clear the filters</button></p>
 '''
 s = open("shop.html", encoding="utf-8").read()

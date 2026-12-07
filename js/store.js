@@ -87,14 +87,14 @@ export function stockSplit(stock, item) {
 export const inStock = (stock, item) => stockSplit(stock, item).made === 0;
 
 // Valentine's Day: the last day to order so a piece arrives in time, shown only in the weeks before it.
-// Made to order: 4 weeks before 14 February, shown from 2 January. In stock: 4 business days before the last
+// Made to order: 3 weeks before 14 February (Valentine's is busy, so the longest making time), shown from 2 January. In stock: 4 business days before the last
 // weekday on or before 14 February, shown from the day after the made-to-order date.
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export function valentineNote(madeToOrder, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const vday = new Date(today.getFullYear() + (today.getMonth() > 1 ? 1 : 0), 1, 14);
   const madeBy = new Date(vday);
-  madeBy.setDate(madeBy.getDate() - 28);
+  madeBy.setDate(madeBy.getDate() - 21);
   const arrive = new Date(vday);
   while (arrive.getDay() === 0 || arrive.getDay() === 6) arrive.setDate(arrive.getDate() - 1);
   const readyBy = new Date(arrive);
@@ -110,7 +110,7 @@ export function valentineNote(madeToOrder, now = new Date()) {
 }
 
 const READY = 'In stock &middot; delivered in 2&ndash;4 business days, or free pick-up';
-const MADE = 'Made to order &middot; ready in 3&ndash;4 weeks, 50% deposit by Whish, final sale';
+const MADE = 'Made to order &middot; usually ready in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons), 50% deposit by Whish, final sale';
 
 // In the cart, a line that is only partly in stock also offers to order just the pieces in stock
 // (cart.js handles the .order-ready button).
@@ -119,7 +119,7 @@ export function availabilityHtml(stock, item, { choice = false } = {}) {
   if (!made) return `<span class="availability in-stock">${READY}</span>${valentineNote(false)}`;
   if (!ready) return `<span class="availability made-to-order">${MADE}</span>${valentineNote(true)}`;
   return `<span class="availability made-to-order">${ready} in stock + ${made} made to order</span>
-    <span class="availability-note">The ${made === 1 ? 'piece' : `${made} pieces`} made to order ${made === 1 ? 'takes' : 'take'} 3&ndash;4 weeks
+    <span class="availability-note">The ${made === 1 ? 'piece' : `${made} pieces`} made to order ${made === 1 ? 'is' : 'are'} usually ready in 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons
       (50% deposit by Whish, final sale), and your whole order is delivered or ready to pick up together once everything is
       ready.${choice ? ` Happy to wait? Keep ${item.quantity}. Or <button type="button" class="link-btn order-ready">only order the
       ${ready} in stock</button> to receive ${ready === 1 ? 'it' : 'them'} in 2&ndash;4 business days.` : ''}</span>${valentineNote(true)}`;
@@ -377,41 +377,128 @@ function setupCardButtons(products) {
   });
 }
 
+// The first-order offer pop-up remembers here that the visitor signed up or closed it.
+const OFFER_KEY = 'siaram-offer-popup';
+const OFFER_PAUSE_DAYS = 14;
+
+function offerState() {
+  try { return localStorage.getItem(OFFER_KEY) || ''; } catch { return ''; }
+}
+function setOfferState(value) {
+  try { localStorage.setItem(OFFER_KEY, value); } catch { /* private mode: show again next time */ }
+}
+
+// Saves a mailing-list sign-up and sends the welcome email (with the first-order code
+// and an unsubscribe link). Returns the server's status, or throws a message for the visitor.
+async function subscribe(email, source, website) {
+  const res = await fetch(apiUrl('newsletter-subscribe'), {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, source, website }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(/valid email/.test(data.error || '') ? 'Please enter a valid email address.'
+      : 'Sorry, something went wrong. Please try again.');
+  }
+  setOfferState('subscribed');
+  return data.status;
+}
+
+// Wires a sign-up form (footer, home page or pop-up). onDone runs after a successful sign-up.
+function wireSignupForm(form, source, onDone) {
+  const msg = form.querySelector('.newsletter-msg');
+  const button = form.querySelector('button[type=submit]');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (form.elements.website.value) return; // spam trap
+    const email = form.elements.email;
+    if (!email.value.trim() || !email.checkValidity()) {
+      msg.textContent = 'Please enter a valid email address.';
+      email.focus();
+      return;
+    }
+    button.disabled = true;
+    msg.textContent = '';
+    try {
+      const status = await subscribe(email.value.trim(), source(), form.elements.website.value);
+      msg.textContent = status === 'already' ? "You're already on our list. Thank you!"
+        : "Thank you! You're on the list. We've emailed you a welcome note with your 10% code.";
+      form.reset();
+      onDone?.(status);
+    } catch (err) {
+      msg.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+const pageName = () => location.pathname.split('/').pop() || 'index.html';
+
 // Footer mailing-list form, on every page. Signing up is separate from buying or having an account.
 function setupNewsletter() {
-  document.querySelectorAll('.newsletter-form').forEach((form) => {
-    const msg = form.querySelector('.newsletter-msg');
-    const button = form.querySelector('button');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (form.elements.website.value) return; // spam trap
-      const email = form.elements.email;
-      if (!email.value.trim() || !email.checkValidity()) {
-        msg.textContent = 'Please enter a valid email address.';
-        email.focus();
-        return;
-      }
-      button.disabled = true;
-      msg.textContent = '';
-      try {
-        const page = location.pathname.split('/').pop() || 'index.html';
-        // Saves the sign-up and sends the welcome email with an unsubscribe link.
-        const res = await fetch(apiUrl('newsletter-subscribe'), {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: email.value.trim(), source: page, website: form.elements.website.value }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'failed');
-        msg.textContent = data.status === 'already' ? "You're already on our list. Thank you!" : "Thank you! You're on the list. We've sent you a welcome email.";
-        form.reset();
-      } catch (err) {
-        msg.textContent = /valid email/.test(err?.message || '') ? 'Please enter a valid email address.'
-          : 'Sorry, something went wrong. Please try again.';
-      } finally {
-        button.disabled = false;
-      }
+  document.querySelectorAll('.newsletter-form').forEach((form) => wireSignupForm(form, pageName));
+}
+
+// "10% off your first order" pop-up. It appears once, a little after the visitor arrives
+// (or starts scrolling), and not on the cart, checkout, account or unsubscribe pages.
+// After a sign-up it never comes back; after it is closed it waits OFFER_PAUSE_DAYS days.
+function setupOfferPopup() {
+  if (['cart.html', 'checkout.html', 'account.html', 'unsubscribe.html', '404.html'].includes(pageName())) return;
+  if (typeof HTMLDialogElement === 'undefined') return;
+  const state = offerState();
+  if (state === 'subscribed') return;
+  const closedAt = Number(state.replace(/^closed:/, ''));
+  if (closedAt && Date.now() - closedAt < OFFER_PAUSE_DAYS * 86400000) return;
+
+  let shown = false;
+  const show = () => {
+    if (shown) return;
+    shown = true;
+    window.removeEventListener('scroll', onScroll);
+    clearTimeout(timer);
+    // Wait if another window (a size guide, a stone picker) is open.
+    if (document.querySelector('dialog[open]') || offerState() === 'subscribed') return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'offer-dialog';
+    dialog.setAttribute('aria-labelledby', 'offer-title');
+    dialog.innerHTML = `
+      <button type="button" class="offer-close" aria-label="Close">&times;</button>
+      <p class="offer-kicker">Welcome to Siaram</p>
+      <h2 id="offer-title">10% off your first order</h2>
+      <p class="offer-text">Join our mailing list and we'll email you a code for 10% off the jewelry in your first order, valid for 30 days. For first orders only. You'll also be the first to see new collections.</p>
+      <form class="newsletter-form offer-form" novalidate>
+        <label class="sr-only" for="offer-email">Email address</label>
+        <input id="offer-email" type="email" name="email" required autocomplete="email" placeholder="Your email address" />
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <button class="btn btn-primary" type="submit">Email me my code</button>
+        <p class="newsletter-msg" role="status" aria-live="polite"></p>
+        <p class="offer-consent">By subscribing, you agree to receive marketing emails from Siaram Jewelry. Unsubscribe at any time. Read our <a href="privacy.html">Privacy Policy</a>.</p>
+      </form>
+      <button type="button" class="link-btn offer-no">No thanks</button>`;
+    document.body.append(dialog);
+    const form = dialog.querySelector('form');
+    wireSignupForm(form, () => `popup:${pageName()}`, () => {
+      form.querySelector('input[type=email]').hidden = true;
+      form.querySelector('button[type=submit]').hidden = true;
+      dialog.querySelector('.offer-no').textContent = 'Close';
     });
-  });
+    const close = () => dialog.close();
+    dialog.querySelector('.offer-close').addEventListener('click', close);
+    dialog.querySelector('.offer-no').addEventListener('click', close);
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); }); // click outside
+    dialog.addEventListener('close', () => {
+      if (offerState() !== 'subscribed') setOfferState(`closed:${Date.now()}`);
+      dialog.remove();
+    });
+    dialog.showModal();
+  };
+  const onScroll = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (max > 0 && scrollY / max > 0.4) show();
+  };
+  const timer = setTimeout(show, 12000);
+  window.addEventListener('scroll', onScroll, { passive: true });
 }
 
 // Keeps the 12/24-month inactivity clock fresh while a customer uses the site.
@@ -444,6 +531,7 @@ async function init() {
   document.documentElement.classList.add('store-on');
   addHeaderLinks();
   setupNewsletter();
+  setupOfferPopup();
   try {
     const products = await loadProducts();
     await fillPrices(products);

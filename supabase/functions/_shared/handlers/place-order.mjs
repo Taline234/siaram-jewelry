@@ -5,7 +5,7 @@ import {
 } from '../store.mjs';
 import { careWarrantyPdf, receiptPdf } from '../documents.mjs';
 
-const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'submission_id',
+const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'welcome_code', 'submission_id',
   'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact', 'pickup_date', 'pickup_time', 'country', 'postal_code'];
 
 export default async (req) => {
@@ -70,16 +70,10 @@ export default async (req) => {
         subject: `Your Siaram order ${saved.reference}`,
         html: emailLayout(`Thank you, ${saved.customer_name.split(' ')[0]}!`,
           `<p style="font-size:15px;line-height:1.6">We have received your order <strong>${escapeHtml(saved.reference)}</strong>.
-            ${abroad
-              ? ((saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you take about 3&ndash;4 weeks; we ship the whole order together when it is ready.'
-                : 'We will message you on WhatsApp to confirm the shipping cost and delivery time.')
-              : pickup
-              ? ((saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you take about 3&ndash;4 weeks; you pick up the whole order together when it is ready.'
-                : 'We will message you on WhatsApp to confirm your pick-up time.')
+            ${abroad || pickup
+              ? '' // the payment and pick-up / shipping paragraphs below say what happens next
               : (saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you arrive in about 3&ndash;4 weeks; anything in stock in 2&ndash;4 business days.'
+                ? 'Pieces made for you usually arrive in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons); anything in stock in 2&ndash;4 business days.'
                 : 'It should reach you within 2&ndash;4 business days.'}</p>
            ${paymentInstructionsHtml(saved)}${orderSummaryHtml(saved)}
            <p style="font-size:14px;line-height:1.6">Your receipt and your care and warranty card are attached.</p>`),

@@ -17,7 +17,7 @@ The process moves through a few steps: a design brief, a review of what is possi
 ![A pencil sketch of a chain ring](images/journal/sketch-chain-ring.jpg "Exploring the shape")
 
 ## Where to start
-Contact Siaram with your idea, the gold colour you would like, an approximate budget and your deadline. Custom pieces usually take two to three weeks once the design is approved, so start early for a special date.
+Contact Siaram with your idea, the gold colour you would like, an approximate budget and your deadline. Custom pieces are usually ready 7 to 10 days after the design is approved, and up to two to three weeks in busy seasons such as Christmas and before summer, so start early for a special date.
 
 ## Explore further
 Start your idea on the [custom request page](custom.html#request), check the [Size Guide](size-guide.html), or read about [gold and gemstones](materials.html).

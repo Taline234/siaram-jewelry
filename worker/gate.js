@@ -152,8 +152,8 @@ function gatePage(next, wrongPassword) {
   <span class="eyebrow">Coming Soon</span>
   <h1>Something new<br />is coming</h1>
   <p class="tagline">Simply Elegant. Endlessly Yours.</p>
-  <p class="lede">Our website is almost ready. Leave your email to be the first to know when it launches, and to receive our new
-    collections, the stories behind our pieces and jewelry care advice.</p>
+  <p class="lede">Our website is almost ready. Leave your email to be the first to know when it launches and to get
+    <strong>10% off your first order</strong>, then our new collections, the stories behind our pieces and jewelry care advice.</p>
   <form class="notify" novalidate>
     <label class="hp" aria-hidden="true">Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
     <input type="email" name="email" required autocomplete="email" placeholder="Your email address" aria-label="Email address" />

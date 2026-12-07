@@ -85,7 +85,7 @@ test('guest order is saved and both emails are sent', async () => {
   assert.equal(shop.reply_to, 'rana@example.com');
   assert.match(shop.subject, /S016/);
   assert.match(shop.html, /NK-07 &middot; V-Bird Necklace/, 'the shop email shows the SKU');
-  assert.match(customer.html, /Crescent Moon Ring &times; 1<br><span[^>]*>18k rose gold &middot; EU 52 &middot; Made to order \(3–4 weeks, paid by Whish\)<\/span>/,
+  assert.match(customer.html, /Crescent Moon Ring &times; 1<br><span[^>]*>18k rose gold &middot; EU 52 &middot; Made to order \(usually 7–10 days, up to 2–3 weeks in busy seasons; paid by Whish\)<\/span>/,
     'emails show metal, size and whether the piece is made to order');
   assert.match(customer.html, /V-Bird Necklace &times; 1<br><span[^>]*>18k yellow gold &middot; In stock<\/span>/);
   assert.match(customer.html, /You will pay <strong>\$120\.00<\/strong>\s+in cash/);
@@ -95,9 +95,9 @@ test('guest order is saved and both emails are sent', async () => {
   assert.match(shop.html, /send a second link for the remaining \$42\.50, before delivery/);
   assert.doesNotMatch(customer.html, /NK-07/, 'the customer email does not');
   assert.match(shop.html, /For your finance workbook/, 'the shop email lists rows for the finance workbook');
-  assert.match(shop.html, /<td[^>]*>S016<\/td><td[^>]*>\d\d\/\d\d\/\d{4}<\/td><td[^>]*>Rana &lt;b&gt;Haddad&lt;\/b&gt;<\/td><td[^>]*>Website<\/td><td[^>]*>NK-07<\/td><td[^>]*>1<\/td><td[^>]*>120\.00<\/td><td[^>]*>Cash<\/td>/,
+  assert.match(shop.html, /<td[^>]*>S016<\/td><td[^>]*>\d\d\/\d\d\/\d{4}<\/td><td[^>]*>Rana &lt;b&gt;Haddad&lt;\/b&gt;<\/td><td[^>]*>Website<\/td><td[^>]*>NK-07<\/td><td[^>]*>1<\/td><td[^>]*>120\.00<\/td><td[^>]*>Percentage<\/td><td[^>]*>0<\/td><td[^>]*>Cash<\/td>/,
     'rows follow the Sales tab columns');
-  assert.match(shop.html, /<td[^>]*>RG-01<\/td><td[^>]*>1<\/td><td[^>]*>85\.00<\/td><td[^>]*>Whish<\/td>/, 'made-to-order pieces are paid by Whish');
+  assert.match(shop.html, /<td[^>]*>RG-01<\/td><td[^>]*>1<\/td><td[^>]*>85\.00<\/td><td[^>]*>Percentage<\/td><td[^>]*>0<\/td><td[^>]*>Whish<\/td>/, 'made-to-order pieces are paid by Whish');
   assert.doesNotMatch(customer.html, /finance workbook/, 'customers do not see it');
   assert.deepEqual(customer.attachments.map((a) => a.filename), ['Siaram-receipt-S016.pdf', 'Siaram-care-and-warranty-S016.pdf'],
     'the customer gets the receipt and the care and warranty card');
@@ -1014,6 +1014,7 @@ test('a new subscriber gets a welcome email with an unsubscribe link; signing up
   const token = '3f2b8a1c-1111-4222-8333-444455556666';
   handlers['/rest/v1/rpc/subscribe_newsletter'] = () => [200, 'subscribed'];
   handlers['/rest/v1/rpc/newsletter_token'] = () => [200, token];
+  handlers['/rest/v1/rpc/issue_welcome_code'] = () => [200, 'WELCOME10-ABC234'];
   const res = await newsletterSubscribe(request('/functions/v1/newsletter-subscribe', { email: 'Maya@Example.com', source: 'index.html' }));
   assert.deepEqual(await res.json(), { status: 'subscribed' });
   assert.deepEqual(calls.find((c) => c.url.endsWith('/rpc/subscribe_newsletter')).body, { p_email: 'maya@example.com', p_source: 'index.html' });
@@ -1022,7 +1023,15 @@ test('a new subscriber gets a welcome email with an unsubscribe link; signing up
   assert.equal(welcome.subject, 'Welcome to Siaram');
   assert.match(welcome.html, new RegExp(`unsubscribe.html\\?t=${token}`));
   assert.match(welcome.headers['List-Unsubscribe'], /unsubscribe/);
+  assert.match(welcome.html, /10% off the jewelry in your first order[\s\S]*WELCOME10-ABC234[\s\S]*valid for 30 days from the day our website launches/,
+    'the welcome email gives their own first-order code');
   assert.ok(!calls.some((c) => c.url.includes('/audiences/')), 'no audience sync until RESEND_AUDIENCE_ID is set');
+
+  // Someone who has bought before gets the welcome email without a code.
+  calls.length = 0;
+  handlers['/rest/v1/rpc/issue_welcome_code'] = () => [200, null];
+  await newsletterSubscribe(request('/functions/v1/newsletter-subscribe', { email: 'old@example.com' }));
+  assert.doesNotMatch(emails()[0].html, /WELCOME10|10% off/);
 
   calls.length = 0;
   handlers['/rest/v1/rpc/subscribe_newsletter'] = () => [200, 'already'];
@@ -1055,4 +1064,28 @@ test('the unsubscribe link refuses a made-up or unknown token', async () => {
   assert.equal((await newsletterUnsubscribe(request('/functions/v1/newsletter-unsubscribe', { token: 'nope' }))).status, 400);
   handlers['/rest/v1/rpc/unsubscribe_newsletter'] = () => [200, null];
   assert.equal((await newsletterUnsubscribe(request('/functions/v1/newsletter-unsubscribe', { token: '3f2b8a1c-1111-4222-8333-444455556666' }))).status, 404);
+});
+
+test("the shop email's workbook row uses the customer's payment: cash, Whish, or Whish for made to order", async () => {
+  const { financeRowsHtml } = await import('../supabase/functions/_shared/store.mjs');
+  const order = (payment_method, made_to_order = false) => ({ reference: 'S001', customer_name: 'Lea', payment_method,
+    items: [{ sku: 'NK-07', quantity: 1, unit_price: 120, made_to_order }] });
+  const method = (o) => financeRowsHtml(o).match(/120\.00<\/td><td[^>]*>Percentage<\/td><td[^>]*>[^<]*<\/td><td[^>]*>([^<]+)</)[1];
+  assert.equal(method(order('cash')), 'Cash');
+  assert.equal(method(order('whish')), 'Whish', 'in stock, paid by Whish (abroad, or chosen in Lebanon)');
+  assert.equal(method(order('cash', true)), 'Whish', 'made to order is always Whish');
+});
+
+test('a first-order code: 10% off in the emails, the deposit and the workbook row', async () => {
+  const { financeRowsHtml, orderSummaryHtml, paymentSplit } = await import('../supabase/functions/_shared/store.mjs');
+  const order = { reference: 'S030', customer_name: 'Lea', payment_method: 'cash', fulfilment: 'delivery', delivery_fee: 5,
+    subtotal: 205, discount_percent: 10, discount_amount: 20.5, total: 184.5, phone: '1', email: 'a@b.c',
+    items: [{ sku: 'NK-07', name: 'V-Bird', quantity: 1, unit_price: 120, made_to_order: false },
+            { sku: 'RG-01', name: 'Ring', quantity: 1, unit_price: 85, made_to_order: true }] };
+  assert.match(orderSummaryHtml(order), /First order 10% off<\/td>\s*<td[^>]*>&minus;\$20\.50/);
+  const pay = paymentSplit(order);
+  assert.equal(pay.made, 76.5, 'the made-to-order piece is 10% off too');
+  assert.equal(pay.deposit, 38.25);
+  assert.equal(pay.cash, 108, 'the in-stock piece: $120 less 10%');
+  assert.match(financeRowsHtml(order), /120\.00<\/td><td[^>]*>Percentage<\/td><td[^>]*>0\.1<\/td>/, 'Discount Value 0.1, as the workbook expects');
 });

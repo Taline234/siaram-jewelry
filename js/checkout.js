@@ -6,7 +6,10 @@ import {
 } from './store.js';
 
 const root = document.getElementById('store-root');
-const state = { voucher: null, areas: [], products: {}, session: null, addresses: [], stock: new Set() };
+const state = { voucher: null, welcome: null, areas: [], products: {}, session: null, addresses: [], stock: new Set() };
+
+// Delivery outside Lebanon is built but switched off until the owner is ready to ship abroad: set to true to offer it.
+const INTERNATIONAL = false;
 
 // Countries for delivery outside Lebanon, from the phone country picker (js/phone.js).
 const COUNTRIES = [...new Set((window.siaramCountries || []).map((c) => c[1]).filter((n) => n !== 'Lebanon'))];
@@ -32,7 +35,7 @@ const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2
 function pickupDates(madeToOrder) {
   const day = new Date();
   day.setHours(12, 0, 0, 0);
-  day.setDate(day.getDate() + (madeToOrder ? 28 : 1));
+  day.setDate(day.getDate() + (madeToOrder ? 10 : 1));
   const dates = [];
   while (dates.length < 30) {
     if (day.getDay() !== 0 && day.getDay() !== 6) {
@@ -51,12 +54,22 @@ function totals() {
   const gov = root.querySelector('[name=governorate]')?.value;
   const area = collect ? { delivery_fee: 0 } : intl ? { delivery_fee: null } : state.areas.find((a) => a.governorate === gov);
   const fee = area ? area.delivery_fee : null;
+  // A first-order code takes 10% off each piece (worked out per line, as the order is saved); delivery is not included.
+  const tenth = (amount) => (state.welcome ? Math.round(amount * 10) / 100 : 0);
+  const lines = cart.map((i) => {
+    const price = state.products[i.slug]?.price || 0;
+    const { ready, made } = stockSplit(state.stock, i);
+    return { ready: price * ready - tenth(price * ready), made: price * made - tenth(price * made) };
+  });
+  const jewellery = lines.reduce((sum, l) => sum + l.ready + l.made, 0);
+  const off = subtotal - jewellery;
   // Delivery is paid to the courier in cash, so neither the jewellery total nor a voucher covers it.
-  const discount = state.voucher ? Math.min(state.voucher.balance, subtotal) : 0;
-  const made = cart.reduce((sum, i) => sum + (state.products[i.slug]?.price || 0) * stockSplit(state.stock, i).made, 0);
+  const discount = state.voucher ? Math.min(state.voucher.balance, jewellery) : 0;
+  const made = lines.reduce((sum, l) => sum + l.made, 0);
   // Orders abroad are always paid by Whish payment link.
   const online = intl || root.querySelector('[name=payment_method]:checked')?.value === 'whish';
-  return { cart, subtotal, fee, discount, collect, intl, total: subtotal - discount, areaChosen: Boolean(area), ...split(subtotal - discount, made, online) };
+  return { cart, subtotal, off, fee, discount, collect, intl, total: jewellery - discount, areaChosen: Boolean(area),
+           ...split(jewellery - discount, made, online) };
 }
 
 // Made-to-order pieces are paid by Whish before production. In-stock pieces are paid in cash (on delivery or at pick-up), or,
@@ -130,6 +143,7 @@ function renderSummary() {
     : `You pay the driver in cash when your order arrives${feeKnown ? ', delivery included' : ''}.`;
   root.querySelector('.summary-lines').innerHTML = `${lines}
     <div class="summary-row summary-sub"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>
+    ${t.off ? `<div class="summary-row"><span>First order 10% off</span><span>&minus;${money(t.off)}</span></div>` : ''}
     ${t.discount ? `<div class="summary-row"><span>Gift voucher</span><span>&minus;${money(t.discount)}</span></div>` : ''}
     <div class="summary-row"><span>${t.collect ? 'Pick-up' : t.intl ? 'Shipping' : 'Delivery'}</span><span>${delivery}</span></div>
     ${toDriver || !t.whish ? `<div class="summary-row summary-total"><span>${cashLabel}</span><span>${money(toDriver)}</span></div>` : ''}
@@ -211,9 +225,9 @@ function renderForm(profile) {
           <label class="pay-option"><input type="radio" name="fulfilment" value="collection" />
             <span><strong>Pick up (free)</strong><br /><span>Collect your order from us on the day and at the time you choose. We
               message you on WhatsApp to confirm your time and send you the pick-up address.</span></span></label>
-          <label class="pay-option"><input type="radio" name="fulfilment" value="international" />
+          ${INTERNATIONAL ? `<label class="pay-option"><input type="radio" name="fulfilment" value="international" />
             <span><strong>Delivery outside Lebanon</strong><br /><span>We confirm the shipping cost with you on WhatsApp before you
-              pay; paid by Whish payment link. Customs and import duties are paid by you.</span></span></label>
+              pay; paid by Whish payment link. Customs and import duties are paid by you.</span></span></label>` : ''}
         </div>
         <fieldset class="pickup-fields contact-pref only-collect" hidden disabled>
           <legend>When would you like to pick it up?</legend>
@@ -225,7 +239,7 @@ function renderForm(profile) {
               <option value="">Choose&hellip;</option>
               ${PICKUP_TIMES.map((t) => `<option value="${t}">${timeLabel(t)}</option>`).join('')}</select></label>
           </div>
-          <p class="field-note">Monday to Friday, 10 am to 12 pm and 2 pm to 4 pm.${made ? ' Pieces made to order take 3&ndash;4 weeks, so the first dates are 4 weeks away.' : ''}
+          <p class="field-note">Monday to Friday, 10 am to 12 pm and 2 pm to 4 pm.${made ? ' Pieces made to order usually take 7&ndash;10 days, so the first dates are 10 days away. In busy seasons (Christmas and before summer) they can take up to 2&ndash;3 weeks: we will message you if your date needs to move.' : ''}
             We confirm your time on WhatsApp; if it doesn't suit us, we suggest another.</p>
         </fieldset>
       </fieldset>
@@ -235,7 +249,7 @@ function renderForm(profile) {
           time with you on WhatsApp before you pay. Customs clearance, import duties and taxes in your country are paid by you.</p>
         <p class="field-note only-local">We deliver within Lebanon${closed.length ? `, except ${closed.map(escapeHtml).join(', ')}` : ''}, by Wakilni.
           In-stock pieces arrive in 2&ndash;3 business days in Beirut and nearby (Jnah to Dbayeh, up to Baabda) and
-          3&ndash;4 business days elsewhere; pieces made to order in 3&ndash;4 weeks.
+          3&ndash;4 business days elsewhere; pieces made to order usually in 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons.
           The delivery fee is paid to the courier in cash. Your address also appears on your receipt.</p>
         <div class="address-fields">
         ${state.addresses.length ? `<label class="field"><span>Saved addresses</span>
@@ -280,6 +294,16 @@ function renderForm(profile) {
         <p class="voucher-msg field-note" aria-live="polite"></p>
       </fieldset>
 
+      <fieldset><legend>First order code</legend>
+        <p class="field-note">10% off the jewelry in your first order, with the code from your welcome email. Not for delivery,
+          and not if you have bought from Siaram before.</p>
+        <div class="voucher-row">
+          <input name="welcome_code" placeholder="WELCOME10-XXXXXX" aria-label="First order code" autocomplete="off" />
+          <button type="button" class="btn btn-outline welcome-apply">Apply</button>
+        </div>
+        <p class="welcome-msg field-note" aria-live="polite"></p>
+      </fieldset>
+
       <fieldset><legend>Payment</legend>
         <div class="pay-choice fulfilment-options" role="radiogroup" aria-label="How would you like to pay for your in-stock pieces?">
           <label class="pay-option"><input type="radio" name="payment_method" value="cash" checked />
@@ -301,7 +325,7 @@ function renderForm(profile) {
         <div class="terms-summary">
           <p class="terms-summary-title">Delivery and returns</p>
           <ul>
-            <li>If we deliver your order, you pay the delivery fee. Pick-up is free. For international orders, you also pay customs clearance, import duties, taxes and any related fees.</li>
+            <li>If we deliver your order, you pay the delivery fee. Pick-up is free.${INTERNATIONAL ? ' For international orders, you also pay customs clearance, import duties, taxes and any related fees.' : ''}</li>
             <li>We do not accept returns, exchanges or refunds for a change of mind, so please check sizes and details before you order.</li>
             <li>If a piece arrives damaged, defective or incorrect, tell us, preferably within 48 hours: we exchange it or refund it, as you prefer, and we pay the delivery both ways.</li>
           </ul>
@@ -346,6 +370,7 @@ function renderForm(profile) {
     if (e.target.checked) form.elements.gift_recipient_name.focus();
   });
   form.querySelector('.voucher-apply').addEventListener('click', applyVoucher);
+  form.querySelector('.welcome-apply').addEventListener('click', applyWelcome);
   form.addEventListener('submit', submit);
   syncFulfilment();
 }
@@ -375,9 +400,37 @@ async function applyVoucher() {
   renderSummary();
 }
 
+// The first-order code is checked with the name, phone and email typed so far; the order checks them again when it is placed.
+async function applyWelcome() {
+  const form = root.querySelector('form');
+  const msg = root.querySelector('.welcome-msg');
+  const code = form.elements.welcome_code.value.trim();
+  state.welcome = null;
+  if (!code) {
+    msg.textContent = '';
+    return renderSummary();
+  }
+  msg.textContent = 'Checking…';
+  try {
+    const res = await fetch(apiUrl('check-voucher'), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'welcome', code, name: form.elements.customer_name.value.trim(),
+        email: form.elements.email.value.trim(), phone: form.elements.phone.value.trim() }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error);
+    state.welcome = body;
+    msg.textContent = 'Code applied: 10% off the jewelry in your first order.';
+  } catch (err) {
+    msg.textContent = err.message || 'Could not check this code.';
+  }
+  renderSummary();
+}
+
 function showConfirmation(order) {
+  const pct = Number(order.discount_percent) || 0;
   const made = (order.items || []).filter((i) => i.made_to_order)
-    .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity, 0);
+    .reduce((sum, i) => sum + Number(i.unit_price) * i.quantity - Math.round(Number(i.unit_price) * i.quantity * pct) / 100, 0);
   const pay = split(Number(order.total), made, order.payment_method === 'whish');
   const collect = order.fulfilment === 'collection';
   const intl = order.fulfilment === 'international';
@@ -391,7 +444,7 @@ function showConfirmation(order) {
        ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish in two parts: we'll send
          you a payment link on WhatsApp for the 50% deposit (<strong>${money(pay.deposit)}</strong>), and production starts once
          it is paid. The remaining <strong>${money(pay.rest)}</strong> is paid by Whish payment link before ${collect ? 'you pick up your order' : 'we deliver your order'}.
-         They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
+         They are usually ready in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons) and are final sale.</p>` : ''}`;
   const handover = intl
     ? `<p>We'll confirm the shipping cost and delivery time with you on WhatsApp and add the shipping to your Whish payment link.
         Customs clearance, import duties and taxes in your country are paid by you.</p>`
@@ -429,6 +482,10 @@ async function submit(e) {
   }
   if (form.elements.voucher_code.value.trim() && !state.voucher) {
     error.textContent = 'Please apply your gift voucher, or clear the code.';
+    return;
+  }
+  if (form.elements.welcome_code.value.trim() && !state.welcome) {
+    error.textContent = 'Please apply your first order code, or clear it.';
     return;
   }
 

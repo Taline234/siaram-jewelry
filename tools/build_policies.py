@@ -21,7 +21,7 @@ PAGES = [
     ("Terms and conditions", "terms.html", "Terms &amp; Conditions",
      "Terms for buying Siaram Jewelry pieces in Lebanon: product information, prices, orders, cash payment, accounts and your rights."),
     ("Shipping and delivery", "shipping.html", "Shipping &amp; Delivery",
-     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), ships abroad, or you can pick up for free by appointment. Delivery times, fees and claims."),
+     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), or you can pick up for free by appointment. Delivery times, fees and claims."),
     ("Returns and exchanges", "returns.html", "Returns &amp; Exchanges",
      "No returns for a change of mind; what to do if a piece arrives damaged, defective or incorrect, and your legal withdrawal rights."),
     ("Warranty and repairs", "warranty.html", "Warranty &amp; Repairs",
@@ -144,8 +144,11 @@ COOKIE_TABLE = """<div class="table-wrap"><table class="legal-table">
           <tr><td data-label="Name"><code>siaram-last-active</code></td><td data-label="Type">Local storage, first party</td>
             <td data-label="Purpose">Records when you last used your account, so inactive accounts can be reminded and later deleted as our Privacy Policy explains</td>
             <td data-label="Category">Necessary</td><td data-label="How long">Until you clear your browser storage</td></tr>
+          <tr><td data-label="Name"><code>siaram-offer-popup</code></td><td data-label="Type">Local storage, first party</td>
+            <td data-label="Purpose">Remembers that you joined our mailing list or closed the &ldquo;10% off your first order&rdquo; window, so it is not shown again (or not for 14 days after you close it)</td>
+            <td data-label="Category">Necessary</td><td data-label="How long">Until you clear your browser storage</td></tr>
         </tbody></table></div>
-      <p>We do not set any cookies. If you never add to the cart or sign in, nothing is stored.</p>"""
+      <p>We do not set any cookies. If you never add to the cart, sign in, join our mailing list or close the offer window, nothing is stored.</p>"""
 
 EMBEDDED = ("<p>No payment or embedded services on our website store anything on your device. Orders are paid in cash or "
             "by Whish payment link, outside our website. Our pages load fonts from Google Fonts, our sign-in library from jsDelivr "

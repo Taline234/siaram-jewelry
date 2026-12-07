@@ -6,7 +6,7 @@
 
 Siaram Jewelry is operated by \[LEGAL OPERATOR NAME\], trading as Siaram Jewelry, at \[BUSINESS ADDRESS\], Lebanon. Registration details: \[REGISTRATION NUMBER AND PLACE, AS APPLICABLE\]. Contact us at customerservice@siaramjewelry.com or +961 76052068
 
-These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We accept orders for delivery within Lebanon, for delivery outside Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
+These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We currently accept orders for delivery within Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
 
 ## Our jewellery and product information
 
@@ -17,6 +17,8 @@ Photographs show the design, but screen settings may affect colour and photograp
 ## Prices and delivery charges
 
 Prices are quoted in US dollars. The price, any applicable taxes or charges, delivery fee and payment arrangements will be shown or confirmed before you commit to the order. If we deliver your order, you are responsible for paying the delivery fee, which is disclosed before you place your order even when you pay it directly to the courier. Pick-up is free. For international orders, you are also responsible for customs clearance, import duties, taxes and any related fees, as set out in our Shipping policy. At checkout you confirm that you agree to these delivery and returns terms.
+
+New subscribers to our mailing list receive a personal code for 10% off the jewellery in their first order on our website. The code can be used once, within 30 days of receiving it (for codes received before our website launched, within 30 days of the launch day), and only by customers who have not bought from Siaram before, online or in person. It does not apply to delivery fees and cannot be exchanged for cash; it can be used together with a gift voucher.
 
 A written quotation is valid for 48 hours unless it states another expiry time. After acceptance and the required payment, we will not increase the agreed price because gold prices change. Customer-requested changes require a separate approved quotation.
 
@@ -88,7 +90,7 @@ If, after taking payment, Siaram cannot supply the agreed piece and you do not a
 
 ## Production time and later changes
 
-Custom production and delivery normally take three to four weeks from production submission after approval and cleared deposit, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
+Custom production and delivery normally take 7 to 10 days, and up to two to three weeks in busy seasons such as Christmas and before summer, from production submission after approval and cleared deposit, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
 
 Changes after submission may not be possible. We quote any additional cost and revised timing for your approval. If we followed your approval of an incorrect spelling or size, correction, resizing or remaking may carry extra labour and material charges, depending on feasibility. Siaram errors are corrected at our expense.
 
@@ -110,17 +112,17 @@ We may photograph and share our pieces without identifying the customer. We will
 
 ## Where we deliver
 
-We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted, and outside Lebanon (see International orders below). Within Lebanon, we do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
+We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted. We do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
 
 ## Pick-up
 
-Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday, between 10 am and 12 pm or between 2 pm and 4 pm; for pieces made to order, from four weeks ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
+Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday, between 10 am and 12 pm or between 2 pm and 4 pm; for pieces made to order, from ten days ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
 
 ## Delivery estimates
 
 In-stock orders normally reach you within two to three business days in Beirut and nearby (from Jnah to Dbayeh and up to Baabda), and within three to four business days elsewhere in Lebanon, after order acceptance and the required payment. Orders placed outside business hours begin processing on the next business day. Our business hours are Monday to Friday, 9 am to 5 pm, Lebanon time, excluding Lebanese public holidays.
 
-Standard designs that are out of stock and must be made normally reach you within three to four weeks of order acceptance and required payment. Bespoke delivery normally takes three to four weeks from production submission after design approval and cleared payment. The bespoke estimate does not include design development.
+Standard designs that are out of stock and must be made normally reach you within 7 to 10 days of order acceptance and required payment, and up to two to three weeks in busy seasons such as Christmas and before summer. Bespoke delivery normally takes the same time from production submission after design approval and cleared payment. The bespoke estimate does not include design development.
 
 These are estimated arrival times, not merely dispatch times. We will notify you of a material delay and provide a revised estimate when available. Tell us about an essential deadline before ordering; a particular date is guaranteed only if we expressly confirm it in writing.
 
@@ -132,7 +134,7 @@ Tracking is available when your order is dispatched. Please check the package on
 
 ## International orders
 
-We ship outside Lebanon. Choose Delivery outside Lebanon at checkout and give your full address. We confirm the shipping cost and estimated delivery time with you on WhatsApp before you pay, and you pay it with your jewellery by Whish payment link; orders abroad cannot be paid in cash. We ship your order once it is paid; pieces made to order are shipped once the whole order is ready and paid. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
+We currently deliver within Lebanon only. When we deliver outside Lebanon, the international shipping fee is shown or confirmed before you place your order, and you pay it. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
 
 If a parcel is refused, or not collected because these charges were not paid, and it is returned to us, we refund the price of the jewellery minus the original shipping fee, the cost of returning the parcel to us and any charges we incurred.
 
@@ -279,6 +281,8 @@ Siaram Jewelry is responsible for the customer information described here. Conta
 ## Information we collect and why
 
 When you enquire or place an order, we collect your name, contact details, delivery arrangements, order details and relevant messages. We use them to answer you, confirm and fulfil orders, arrange payment and delivery, and handle returns, repairs and complaints. You can shop as a guest. Required checkout fields are marked; without essential contact, payment or delivery information, we may be unable to complete an order.
+
+If you use a first-order code, we check the name, phone number and email you give at checkout against our order records and customer list, only to confirm that it is your first order with us.
 
 If you choose an account, we keep your login information, saved addresses, order history and the cart and wishlist information associated with the enabled features. These features help you manage purchases and preferences. You may optionally provide your birthday so we can send you a birthday message; it is not required to create an account or make a purchase. Birthday messages are sent only if you have chosen the relevant marketing channel.
 

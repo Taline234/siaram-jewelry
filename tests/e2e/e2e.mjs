@@ -18,6 +18,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctx.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm', (route) =>
   route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(new URL('./supabase.esm.js', import.meta.url)) }));
+// The 10% offer pop-up is tested on its own below; keep it out of the way of the main flow.
+await ctx.addInitScript(() => { try { if (!localStorage.getItem('siaram-offer-popup')) localStorage.setItem('siaram-offer-popup', 'subscribed'); } catch {} });
 const errors = [];
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
@@ -76,7 +78,64 @@ await page.waitForFunction(() => /already on our list/.test(document.querySelect
 const welcome = (await setState({})).emails.filter((e) => e.subject === 'Welcome to Siaram');
 assert.equal(welcome.length, 1, 'one welcome email, not one per sign-up attempt');
 const unsubLink = welcome[0].html.match(/unsubscribe\.html\?t=([0-9a-f-]{36})/)[1];
+const welcomeCode = welcome[0].html.match(/WELCOME10-[A-Z2-9]{6}/)?.[0];
+assert.ok(welcomeCode, 'the welcome email gives a 10% first-order code');
 await setState({ emails: [] });
+
+{
+  // A first visit: the "10% off your first order" pop-up appears once the visitor scrolls.
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx2.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(new URL('./supabase.esm.js', import.meta.url)) }));
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', (e) => errors.push(e.message));
+  const scrollDown = () => p2.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.6));
+  await p2.goto(`${ORIGIN}/cart.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'no pop-up on the cart page');
+  await p2.goto(`${ORIGIN}/shop.html`);
+  await p2.waitForSelector('.nav-store');
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'not straight away');
+  await scrollDown();
+  await p2.waitForSelector('.offer-dialog[open]');
+  assert.match(await p2.locator('.offer-dialog h2').textContent(), /10% off your first order/);
+  await p2.screenshot({ path: `${SHOTS}/offer-popup.png` });
+  await p2.click('.offer-dialog .offer-no');
+  assert.equal(await p2.locator('.offer-dialog').count(), 0);
+  assert.match(await p2.evaluate(() => localStorage.getItem('siaram-offer-popup')), /^closed:\d+$/);
+  await p2.reload();
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'closed: not shown again for a while');
+
+  await p2.evaluate(() => localStorage.clear());
+  await p2.goto(`${ORIGIN}/about.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForSelector('.offer-dialog[open]');
+  await p2.fill('.offer-dialog [name=email]', 'popup@example.com');
+  await p2.click('.offer-dialog button[type=submit]');
+  await p2.waitForFunction(() => /10% code/.test(document.querySelector('.offer-dialog .newsletter-msg').textContent));
+  const [ps] = await q("select status, source from newsletter_subscribers where email = 'popup@example.com'");
+  assert.equal(ps.status, 'subscribed');
+  assert.equal(ps.source, 'popup:about.html');
+  const mails = (await setState({})).emails.filter((e) => e.to === 'popup@example.com' || String(e.to).includes('popup@example.com'));
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].html, /WELCOME10-[A-Z2-9]{6}/, 'the pop-up sign-up gets its code by email');
+  await setState({ emails: [] });
+  await p2.click('.offer-dialog .offer-close');
+  assert.equal(await p2.evaluate(() => localStorage.getItem('siaram-offer-popup')), 'subscribed');
+  await p2.goto(`${ORIGIN}/index.html`);
+  await p2.waitForSelector('.nav-store');
+  await scrollDown();
+  await p2.waitForTimeout(400);
+  assert.equal(await p2.locator('.offer-dialog').count(), 0, 'never again after signing up');
+  await ctx2.close();
+}
+step('the 10% pop-up shows on scroll (not on the cart), stays away after "No thanks", and a sign-up gets the code by email');
 step('home shows the horseshoe bestsellers; the sign-up saves the email once, with its consent wording, and sends a welcome email');
 
 await page.goto(`${ORIGIN}/unsubscribe.html?t=${unsubLink}`);
@@ -271,24 +330,24 @@ await page.goto(`${ORIGIN}/product-v-bird-necklace.html`);
 await page.waitForSelector('.add-to-cart');
 assert.equal(await page.locator('.product-price').textContent(), '$120.00');
 assert.equal(await page.locator('.product-actions a[href^="mailto:"]').count(), 0);
-assert.match(await page.locator('[data-metal-note=yellow]').textContent(), /If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks/);
+assert.match(await page.locator('[data-metal-note=yellow]').textContent(), /If this piece is out of stock in yellow gold, it is made to order: usually 7–10 days, up to 2–3 weeks in busy seasons/);
 assert.ok(await page.locator('[data-metal-note=other]').isHidden(), 'the rose and white gold note only shows for those metals');
 assert.match(await page.locator('.made-to-order-terms').textContent(), /including any piece with a different stone or pearl, are paid by Whish\s+payment link: a 50% deposit before production and 50% before delivery or pick-up\. They are final sale\./);
 await page.waitForSelector('.stock-status .availability');
 assert.match(await page.locator('.stock-status').textContent(), /In stock · delivered in 2–4 business days/, 'yellow gold is in stock');
 await page.selectOption('.product-buy .qty-select', '2');
-assert.match(await page.locator('.stock-status').textContent(), /1 in stock \+ 1 made to order\s+The piece made to order takes 3–4 weeks\s+\(50% deposit by Whish, final sale\), and your whole order is delivered or ready to pick up together/,
+assert.match(await page.locator('.stock-status').textContent(), /1 in stock \+ 1 made to order\s+The piece made to order is usually ready in 7–10 days, up to 2–3 weeks in busy seasons\s+\(50% deposit by Whish, final sale\), and your whole order is delivered or ready to pick up together/,
   'asking for more than is in stock says 1 in stock + 1 made to order before the order, as the database will decide');
 await page.selectOption('.product-buy .qty-select', '1');
 assert.match(await page.locator('.stock-status').textContent(), /In stock/, 'back to one: in stock again');
 await page.click('.metal-choice:has([value=rose])');
 assert.ok(await page.locator('[data-metal-note=other]').isVisible() && await page.locator('[data-metal-note=yellow]').isHidden(), 'choosing rose gold shows the rose and white gold note');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, 50% deposit by Whish, final sale/, 'rose gold is made to order');
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · usually ready in 7–10 days \(up to 2–3 weeks in busy seasons\), 50% deposit by Whish, final sale/, 'rose gold is made to order');
 assert.ok(await page.locator('#alt-stone').isHidden(), 'the different stone list stays folded away until asked for');
 await page.click('.alt-stone summary');
 await page.selectOption('#alt-stone', 'black zircon');
 await page.waitForSelector('#alt-stone-dialog[open]');
-assert.match(await page.locator('#alt-stone-dialog').textContent(), /Made to order[\s\S]*Please allow 3 to 4 weeks/, 'choosing a different stone says at once that it is made to order');
+assert.match(await page.locator('#alt-stone-dialog').textContent(), /Made to order[\s\S]*usually 7–10 days, up to 2–3 weeks in busy seasons/, 'choosing a different stone says at once that it is made to order');
 assert.match(await page.locator('#alt-stone-dialog').textContent(), /confirm the stone, its availability and the price/);
 await page.click('#alt-stone-dialog .mto-cancel');
 assert.equal(await page.inputValue('#alt-stone'), '', 'cancelling puts the piece back to the stones shown');
@@ -340,18 +399,10 @@ assert.equal(await page.locator('[name=fulfilment][value=delivery]').isChecked()
 assert.equal(await page.locator('.checkout-mode a[href="account.html?next=checkout.html#create"]').count(), 1, 'guests can create an account');
 step('checkout lists Lebanese governorates without South');
 
-// Delivery outside Lebanon: a country and postcode instead of a governorate, shipping quoted on WhatsApp, Whish only.
-await page.check('[name=fulfilment][value=international]');
-assert.ok(await page.locator('[name=country]').isVisible() && await page.locator('[name=governorate]').isHidden(), 'a country instead of a governorate');
-assert.ok((await page.locator('[name=country] option').allTextContents()).includes('France'));
-assert.ok(!(await page.locator('[name=country] option').allTextContents()).includes('Lebanon'));
-assert.match(await page.locator('.summary-lines').textContent(), /Shipping\s*Quoted on WhatsApp/);
-assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash option abroad');
-assert.match(await page.locator('.pay-details').textContent(), /Customs clearance, import duties and taxes in your country are paid by you/);
-await shot('checkout-abroad');
-await page.check('[name=fulfilment][value=delivery]');
-assert.ok(await page.locator('[name=governorate]').isVisible() && await page.locator('[name=country]').isHidden());
-step('delivery outside Lebanon: country and postcode, shipping quoted on WhatsApp, paid by Whish');
+// Delivery outside Lebanon is switched off for now (INTERNATIONAL in js/checkout.js).
+assert.equal(await page.locator('[name=fulfilment][value=international]').count(), 0, 'no delivery outside Lebanon yet');
+assert.doesNotMatch(await page.locator('.terms-summary').textContent(), /international/i);
+step('delivery outside Lebanon is not offered yet');
 
 await page.fill('[name=customer_name]', 'Lea Saab');
 await page.fill('[name=phone]', '+961 3 123 456');
@@ -372,12 +423,14 @@ assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash / online choice
 assert.match(await page.locator('.summary-lines').textContent(),
   /50% deposit by Whish before production\s*\$35\.00\s*By Whish before delivery\s*\$35\.00/,
   'the rose gold piece is made to order: a 50% deposit by Whish, and the rest before delivery');
-// A pick-up with a made-to-order piece: the first pick-up day is 4 weeks away, on a weekday.
+// A pick-up with a made-to-order piece: the first pick-up day is 10 days away, on a weekday.
 await page.check('[name=fulfilment][value=collection]', { force: true });
 assert.ok(await page.locator('.pickup-fields').isVisible(), 'a pick-up asks for the day and time');
 const firstDay = await page.locator('[name=pickup_date] option').nth(1).getAttribute('value');
-const fourWeeks = new Date(); fourWeeks.setDate(fourWeeks.getDate() + 28); fourWeeks.setHours(0, 0, 0, 0);
-assert.ok(new Date(`${firstDay}T12:00:00`) >= fourWeeks, `the first pick-up day (${firstDay}) is at least 4 weeks away`);
+const tenDays = new Date(); tenDays.setDate(tenDays.getDate() + 10); tenDays.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${firstDay}T12:00:00`) >= tenDays, `the first pick-up day (${firstDay}) is at least 10 days away`);
+const latestFirst = new Date(); latestFirst.setDate(latestFirst.getDate() + 13); latestFirst.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${firstDay}T12:00:00`) <= latestFirst, `the first pick-up day (${firstDay}) is not weeks away`);
 assert.ok(![0, 6].includes(new Date(`${firstDay}T12:00:00`).getDay()), 'pick-up days are weekdays');
 assert.deepEqual((await page.locator('[name=pickup_time] option').allTextContents()).slice(1),
   ['10:00 am', '11:00 am', '12:00 pm', '2:00 pm', '3:00 pm', '4:00 pm']);
@@ -390,7 +443,7 @@ step('valid voucher applied to the jewellery: 120 - 50 = 70 by Whish (made to or
 
 assert.match(await page.locator('.checkout-mode').textContent(), /Continue as a guest/, 'guest checkout is shown clearly');
 assert.equal(await page.locator('form.checkout-layout [name=marketing_email]').count(), 0, 'checkout does not subscribe anyone');
-assert.match(await page.locator('.terms-summary').textContent(), /customs clearance/, 'checkout shows the delivery and returns terms');
+assert.match(await page.locator('.terms-summary').textContent(), /change of mind/, 'checkout shows the delivery and returns terms');
 await page.check('[name=accept_terms]');
 await page.click('button[type=submit]');
 await page.waitForFunction(() => /tick the confirmation/.test(document.querySelector('.checkout-error').textContent));
@@ -433,6 +486,40 @@ assert.deepEqual(emails.map((e) => e.to[0]).sort(), ['customerservice@siaramjewe
 assert.equal(await page.locator('.nav-store .cart-count').isHidden(), true);
 assert.equal(await page.evaluate(() => localStorage.getItem('siaram-cart')), null);
 step(`guest order ${ref} saved, voucher used, emails to shop + customer, cart emptied`);
+
+// ------------------------------------------------ 10% off a first order
+// The code from Maya's welcome email: refused with the phone of someone who has ordered before, accepted for her.
+await page.evaluate(() => localStorage.setItem('siaram-cart', JSON.stringify([{ slug: 'v-bird-necklace', quantity: 1, metal: 'rose', size: '', stone: '' }])));
+await page.goto(`${ORIGIN}/checkout.html`);
+await page.waitForSelector('[name=welcome_code]');
+await page.fill('[name=customer_name]', 'Maya Aoun');
+await page.fill('[name=email]', 'maya@example.com');
+await page.fill('[name=phone]', '+961 3 123 456');
+await page.fill('[name=welcome_code]', welcomeCode);
+await page.click('.welcome-apply');
+await page.waitForFunction(() => /ordered from us before/.test(document.querySelector('.welcome-msg').textContent));
+assert.doesNotMatch(await page.locator('.summary-lines').textContent(), /10% off/);
+await page.fill('[name=phone]', '+961 71 444 555');
+await page.click('.welcome-apply');
+await page.waitForFunction(() => /Code applied/.test(document.querySelector('.welcome-msg').textContent));
+assert.match(await page.locator('.summary-lines').textContent(), /First order 10% off\s*−\$12\.00/);
+assert.match(await page.locator('.summary-lines').textContent(), /50% deposit by Whish before production\s*\$54\.00/, '10% off the made-to-order piece too');
+await page.check('[name=preferred_contact][value=WhatsApp]');
+await page.selectOption('[name=governorate]', 'Beirut');
+await page.fill('[name=city]', 'Achrafieh');
+await page.fill('[name=street]', 'Rue Monnot');
+await page.check('[name=age_confirmed]');
+await page.check('[name=accept_terms]');
+await page.click('button[type=submit]');
+await page.waitForSelector('.order-done');
+assert.match(await page.locator('.order-done').textContent(), /50% deposit \(\$54\.00\)/);
+const [firstOrder] = await q("select * from orders where email = 'maya@example.com'");
+assert.deepEqual([Number(firstOrder.subtotal), Number(firstOrder.discount_amount), Number(firstOrder.total), firstOrder.welcome_code],
+  [120, 12, 108, welcomeCode]);
+({ emails } = await setState({}));
+await setState({ emails: [] });
+assert.match(emails.find((e) => e.to[0] === 'maya@example.com').html, /First order 10% off[\s\S]*\$12\.00/);
+step('a first-order code from the welcome email: refused for a past customer, 10% off for a new one');
 
 // ------------------------------------------------ accounts
 await page.goto(`${ORIGIN}/account.html`);
@@ -682,7 +769,7 @@ console.log('   browser storage:', JSON.stringify(storage), 'cookies:', cookies.
 assert.equal(cookies.length, 0);
 assert.equal(storage.cookie, '');
 assert.deepEqual(storage.session, []);
-assert.ok(storage.keys.every((k) => ['siaram-cart', 'siaram-last-active'].includes(k) || /^sb-[\w.-]+-auth-token$/.test(k)), storage.keys.join());
+assert.ok(storage.keys.every((k) => ['siaram-cart', 'siaram-last-active', 'siaram-offer-popup'].includes(k) || /^sb-[\w.-]+-auth-token$/.test(k)), storage.keys.join());
 step('browser storage matches the Privacy Policy register (no cookies)');
 
 await page.goto(`${ORIGIN}/account.html#details`);
@@ -707,8 +794,8 @@ assert.equal(sw, 390, 'no horizontal scroll on phone');
 step('mobile layout has no horizontal scroll');
 
 console.log('   failed requests:', failed);
-const expected = ['400 /sb/functions/v1/check-voucher', '400 /sb/auth/v1/token?grant_type=password'];
-assert.deepEqual(failed, expected, 'only the deliberate failures (expired voucher, wrong password)');
+const expected = ['400 /sb/functions/v1/check-voucher', '400 /sb/functions/v1/check-voucher', '400 /sb/auth/v1/token?grant_type=password'];
+assert.deepEqual(failed, expected, 'only the deliberate failures (expired voucher, first-order code for a past customer, wrong password)');
 assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
 step('no JavaScript errors');
 await browser.close();
