@@ -70,14 +70,8 @@ export default async (req) => {
         subject: `Your Siaram order ${saved.reference}`,
         html: emailLayout(`Thank you, ${saved.customer_name.split(' ')[0]}!`,
           `<p style="font-size:15px;line-height:1.6">We have received your order <strong>${escapeHtml(saved.reference)}</strong>.
-            ${abroad
-              ? ((saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you take about 3&ndash;4 weeks; we ship the whole order together when it is ready.'
-                : 'We will message you on WhatsApp to confirm the shipping cost and delivery time.')
-              : pickup
-              ? ((saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you take about 3&ndash;4 weeks; you pick up the whole order together when it is ready.'
-                : 'We will message you on WhatsApp to confirm your pick-up time.')
+            ${abroad || pickup
+              ? '' // the payment and pick-up / shipping paragraphs below say what happens next
               : (saved.items || []).some((i) => i.made_to_order)
                 ? 'Pieces made for you arrive in about 3&ndash;4 weeks; anything in stock in 2&ndash;4 business days.'
                 : 'It should reach you within 2&ndash;4 business days.'}</p>

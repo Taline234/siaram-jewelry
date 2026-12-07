@@ -1056,3 +1056,13 @@ test('the unsubscribe link refuses a made-up or unknown token', async () => {
   handlers['/rest/v1/rpc/unsubscribe_newsletter'] = () => [200, null];
   assert.equal((await newsletterUnsubscribe(request('/functions/v1/newsletter-unsubscribe', { token: '3f2b8a1c-1111-4222-8333-444455556666' }))).status, 404);
 });
+
+test("the shop email's workbook row uses the customer's payment: cash, Whish, or Whish for made to order", async () => {
+  const { financeRowsHtml } = await import('../supabase/functions/_shared/store.mjs');
+  const order = (payment_method, made_to_order = false) => ({ reference: 'S001', customer_name: 'Lea', payment_method,
+    items: [{ sku: 'NK-07', quantity: 1, unit_price: 120, made_to_order }] });
+  const method = (o) => financeRowsHtml(o).match(/120\.00<\/td><td[^>]*>([^<]+)</)[1];
+  assert.equal(method(order('cash')), 'Cash');
+  assert.equal(method(order('whish')), 'Whish', 'in stock, paid by Whish (abroad, or chosen in Lebanon)');
+  assert.equal(method(order('cash', true)), 'Whish', 'made to order is always Whish');
+});

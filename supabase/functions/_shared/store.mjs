@@ -159,7 +159,7 @@ function itemOptions(i) {
 
 // For the shop's email: one row per piece, in the order of the blue columns on the finance
 // workbook's Sales tab, so each order can be typed (or pasted cell by cell) straight in.
-// In-stock pieces are paid in cash, made-to-order ones by Whish. Cash Received Now stays 0 until the money arrives.
+// Made-to-order pieces are paid by Whish; in-stock ones as the customer chose (cash, or Whish). Cash Received Now stays 0 until the money arrives.
 export function financeRowsHtml(order, today = new Date()) {
   const date = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Beirut', day: '2-digit', month: '2-digit', year: 'numeric' }).format(today);
   const head = ['Invoice #', 'Sale Date', 'Customer', 'Sales Channel', 'SKU', 'Qty', 'Agreed Unit Price', 'Payment Method',
@@ -167,7 +167,7 @@ export function financeRowsHtml(order, today = new Date()) {
   const cell = 'padding:4px 8px;border:1px solid #d9d2c3;font-size:12px;white-space:nowrap';
   const rows = (order.items || []).map((i, n) => [
     order.reference, date, order.customer_name, 'Website', i.sku || '', i.quantity, Number(i.unit_price).toFixed(2),
-    i.made_to_order ? 'Whish' : 'Cash', '0',
+    i.made_to_order || order.payment_method === 'whish' ? 'Whish' : 'Cash', '0',
     n === 0 && Number(order.voucher_amount) > 0 ? order.voucher_code : '',
     n === 0 && Number(order.voucher_amount) > 0 ? Number(order.voucher_amount).toFixed(2) : '',
   ]);
