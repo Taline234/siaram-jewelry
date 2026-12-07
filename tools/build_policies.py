@@ -21,7 +21,7 @@ PAGES = [
     ("Terms and conditions", "terms.html", "Terms &amp; Conditions",
      "Terms for buying Siaram Jewelry pieces in Lebanon: product information, prices, orders, cash payment, accounts and your rights."),
     ("Shipping and delivery", "shipping.html", "Shipping &amp; Delivery",
-     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), ships abroad, or you can pick up for free by appointment. Delivery times, fees and claims."),
+     "Siaram Jewelry delivers within Lebanon by courier (not currently to South Lebanon, Nabatieh or Baalbek-Hermel), or you can pick up for free by appointment. Delivery times, fees and claims."),
     ("Returns and exchanges", "returns.html", "Returns &amp; Exchanges",
      "No returns for a change of mind; what to do if a piece arrives damaged, defective or incorrect, and your legal withdrawal rights."),
     ("Warranty and repairs", "warranty.html", "Warranty &amp; Repairs",

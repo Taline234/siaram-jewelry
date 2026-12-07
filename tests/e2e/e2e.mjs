@@ -340,18 +340,10 @@ assert.equal(await page.locator('[name=fulfilment][value=delivery]').isChecked()
 assert.equal(await page.locator('.checkout-mode a[href="account.html?next=checkout.html#create"]').count(), 1, 'guests can create an account');
 step('checkout lists Lebanese governorates without South');
 
-// Delivery outside Lebanon: a country and postcode instead of a governorate, shipping quoted on WhatsApp, Whish only.
-await page.check('[name=fulfilment][value=international]');
-assert.ok(await page.locator('[name=country]').isVisible() && await page.locator('[name=governorate]').isHidden(), 'a country instead of a governorate');
-assert.ok((await page.locator('[name=country] option').allTextContents()).includes('France'));
-assert.ok(!(await page.locator('[name=country] option').allTextContents()).includes('Lebanon'));
-assert.match(await page.locator('.summary-lines').textContent(), /Shipping\s*Quoted on WhatsApp/);
-assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash option abroad');
-assert.match(await page.locator('.pay-details').textContent(), /Customs clearance, import duties and taxes in your country are paid by you/);
-await shot('checkout-abroad');
-await page.check('[name=fulfilment][value=delivery]');
-assert.ok(await page.locator('[name=governorate]').isVisible() && await page.locator('[name=country]').isHidden());
-step('delivery outside Lebanon: country and postcode, shipping quoted on WhatsApp, paid by Whish');
+// Delivery outside Lebanon is switched off for now (INTERNATIONAL in js/checkout.js).
+assert.equal(await page.locator('[name=fulfilment][value=international]').count(), 0, 'no delivery outside Lebanon yet');
+assert.doesNotMatch(await page.locator('.terms-summary').textContent(), /international/i);
+step('delivery outside Lebanon is not offered yet');
 
 await page.fill('[name=customer_name]', 'Lea Saab');
 await page.fill('[name=phone]', '+961 3 123 456');
@@ -390,7 +382,7 @@ step('valid voucher applied to the jewellery: 120 - 50 = 70 by Whish (made to or
 
 assert.match(await page.locator('.checkout-mode').textContent(), /Continue as a guest/, 'guest checkout is shown clearly');
 assert.equal(await page.locator('form.checkout-layout [name=marketing_email]').count(), 0, 'checkout does not subscribe anyone');
-assert.match(await page.locator('.terms-summary').textContent(), /customs clearance/, 'checkout shows the delivery and returns terms');
+assert.match(await page.locator('.terms-summary').textContent(), /change of mind/, 'checkout shows the delivery and returns terms');
 await page.check('[name=accept_terms]');
 await page.click('button[type=submit]');
 await page.waitForFunction(() => /tick the confirmation/.test(document.querySelector('.checkout-error').textContent));

@@ -6,7 +6,7 @@
 
 Siaram Jewelry is operated by \[LEGAL OPERATOR NAME\], trading as Siaram Jewelry, at \[BUSINESS ADDRESS\], Lebanon. Registration details: \[REGISTRATION NUMBER AND PLACE, AS APPLICABLE\]. Contact us at customerservice@siaramjewelry.com or +961 76052068
 
-These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We accept orders for delivery within Lebanon, for delivery outside Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
+These terms apply to purchases through our website, Instagram, WhatsApp, appointments and events. We currently accept orders for delivery within Lebanon, or for free pick-up by appointment. You must be at least 18 to place an order. A parent or legal guardian may purchase for someone under 18 and is responsible for the order.
 
 ## Our jewellery and product information
 
@@ -110,7 +110,7 @@ We may photograph and share our pieces without identifying the customer. We will
 
 ## Where we deliver
 
-We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted, and outside Lebanon (see International orders below). Within Lebanon, we do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
+We deliver within the Lebanese areas available at checkout or confirmed before a message order is accepted. We do not currently deliver to South Lebanon, Nabatieh or Baalbek-Hermel. Delivery availability may change; we check the address before accepting payment. If we later cannot deliver an accepted order, we will contact you about an alternative arrangement or a refund where the order cannot be fulfilled.
 
 ## Pick-up
 
@@ -132,7 +132,7 @@ Tracking is available when your order is dispatched. Please check the package on
 
 ## International orders
 
-We ship outside Lebanon. Choose Delivery outside Lebanon at checkout and give your full address. We confirm the shipping cost and estimated delivery time with you on WhatsApp before you pay, and you pay it with your jewellery by Whish payment link; orders abroad cannot be paid in cash. We ship your order once it is paid; pieces made to order are shipped once the whole order is ready and paid. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
+We currently deliver within Lebanon only. When we deliver outside Lebanon, the international shipping fee is shown or confirmed before you place your order, and you pay it. You are also responsible for customs clearance and for any import duties, taxes, brokerage, handling or other fees charged in the destination country. These are not included in our prices and are usually collected by the courier or the customs authority before the parcel is released.
 
 If a parcel is refused, or not collected because these charges were not paid, and it is returned to us, we refund the price of the jewellery minus the original shipping fee, the cost of returning the parcel to us and any charges we incurred.
 

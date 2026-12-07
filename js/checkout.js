@@ -8,6 +8,9 @@ import {
 const root = document.getElementById('store-root');
 const state = { voucher: null, areas: [], products: {}, session: null, addresses: [], stock: new Set() };
 
+// Delivery outside Lebanon is built but switched off until the owner is ready to ship abroad: set to true to offer it.
+const INTERNATIONAL = false;
+
 // Countries for delivery outside Lebanon, from the phone country picker (js/phone.js).
 const COUNTRIES = [...new Set((window.siaramCountries || []).map((c) => c[1]).filter((n) => n !== 'Lebanon'))];
 
@@ -211,9 +214,9 @@ function renderForm(profile) {
           <label class="pay-option"><input type="radio" name="fulfilment" value="collection" />
             <span><strong>Pick up (free)</strong><br /><span>Collect your order from us on the day and at the time you choose. We
               message you on WhatsApp to confirm your time and send you the pick-up address.</span></span></label>
-          <label class="pay-option"><input type="radio" name="fulfilment" value="international" />
+          ${INTERNATIONAL ? `<label class="pay-option"><input type="radio" name="fulfilment" value="international" />
             <span><strong>Delivery outside Lebanon</strong><br /><span>We confirm the shipping cost with you on WhatsApp before you
-              pay; paid by Whish payment link. Customs and import duties are paid by you.</span></span></label>
+              pay; paid by Whish payment link. Customs and import duties are paid by you.</span></span></label>` : ''}
         </div>
         <fieldset class="pickup-fields contact-pref only-collect" hidden disabled>
           <legend>When would you like to pick it up?</legend>
@@ -301,7 +304,7 @@ function renderForm(profile) {
         <div class="terms-summary">
           <p class="terms-summary-title">Delivery and returns</p>
           <ul>
-            <li>If we deliver your order, you pay the delivery fee. Pick-up is free. For international orders, you also pay customs clearance, import duties, taxes and any related fees.</li>
+            <li>If we deliver your order, you pay the delivery fee. Pick-up is free.${INTERNATIONAL ? ' For international orders, you also pay customs clearance, import duties, taxes and any related fees.' : ''}</li>
             <li>We do not accept returns, exchanges or refunds for a change of mind, so please check sizes and details before you order.</li>
             <li>If a piece arrives damaged, defective or incorrect, tell us, preferably within 48 hours: we exchange it or refund it, as you prefer, and we pay the delivery both ways.</li>
           </ul>

@@ -18,7 +18,7 @@ on it and say "read HANDOVER.md first".
   All 18k yellow gold with zircon; the Seahorse Bracelet has zircon and pearls. Coloured stones (red,
   turquoise, black) are described as in the catalogue — **still to confirm whether they are zircon**.
 - Categories: Necklaces, Earrings, Rings, Bracelets (the Celeste Handchain is a bracelet), Anklets.
-- Delivery: Lebanon (**not South Lebanon**), or outside Lebanon (checkout option 'Delivery outside Lebanon': you quote the shipping on WhatsApp and add it to the Whish link; never booked with Wakilni); or free pick-up by appointment (chosen at checkout; the address is sent on WhatsApp). The courier is Wakilni,
+- Delivery: Lebanon (**not South Lebanon**), (delivery outside Lebanon is built but switched off: `INTERNATIONAL` in `js/checkout.js`; checkout option 'Delivery outside Lebanon': you quote the shipping on WhatsApp and add it to the Whish link; never booked with Wakilni); or free pick-up by appointment (chosen at checkout; the address is sent on WhatsApp). The courier is Wakilni,
   but **the courier is not named anywhere on the site** (owner's choice).
 - Payment: in-stock pieces are **cash** (to the courier on delivery, or at pick-up) or a Whish payment link; made-to-order,
   custom and personalised pieces are a 50% deposit (Whish link on WhatsApp) and 50% before delivery or pick-up. Pick-up:
