@@ -282,7 +282,7 @@ Siaram Jewelry is responsible for the customer information described here. Conta
 
 When you enquire or place an order, we collect your name, contact details, delivery arrangements, order details and relevant messages. We use them to answer you, confirm and fulfil orders, arrange payment and delivery, and handle returns, repairs and complaints. You can shop as a guest. Required checkout fields are marked; without essential contact, payment or delivery information, we may be unable to complete an order.
 
-If you use a first-order code, we check the phone number and email you give at checkout against our order records and customer list, only to confirm that it is your first order with us.
+If you use a first-order code, we check the name, phone number and email you give at checkout against our order records and customer list, only to confirm that it is your first order with us.
 
 If you choose an account, we keep your login information, saved addresses, order history and the cart and wishlist information associated with the enabled features. These features help you manage purchases and preferences. You may optionally provide your birthday so we can send you a birthday message; it is not required to create an account or make a purchase. Birthday messages are sent only if you have chosen the relevant marketing channel.
 

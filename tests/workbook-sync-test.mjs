@@ -207,9 +207,9 @@ test('a longer Google outage is reported once', async () => {
   unavailable = 0;
 });
 
-test('the phones and emails on the Customers tab are sent to the database for the first-order code', async () => {
+test('the names, phones and emails on the Customers tab are sent to the database for the first-order code', async () => {
   sheet.Customers = [['Name', 'Phone', 'Instagram', 'Email'], ['Maya', '+961 3 123 456', '@maya', ''], ['Lea', '', '', 'lea@example.com'], ['', '', '', '']];
   const res = await workbookSync(new Request('https://x/functions/v1/workbook-sync', { method: 'POST', headers: { 'x-cron-secret': 'right' } }));
   assert.equal(res.status, 200);
-  assert.deepEqual(pastCustomers, [{ phone: '+961 3 123 456', email: '' }, { phone: '', email: 'lea@example.com' }]);
+  assert.deepEqual(pastCustomers, [{ name: 'Maya', phone: '+961 3 123 456', email: '' }, { name: 'Lea', phone: '', email: 'lea@example.com' }]);
 });

@@ -98,7 +98,7 @@ export async function syncWorkbook(orders, token) {
   const nameHead = headingRow(customers, 'Name', customersTab);
   const known = new Set();
   let lastCustomer = nameHead + 1;
-  // The phone and email of everyone on the Customers tab: they have bought before, so the 10% first-order code
+  // The name, phone and email of everyone on the Customers tab: they have bought before, so the 10% first-order code
   // (welcome codes) is refused for them. Found by heading, Phone (B) and Email (D) by default.
   const heads = (customers[nameHead] || []).map((h) => String(h || '').trim().toLowerCase());
   const phoneCol = heads.indexOf('phone') >= 0 ? heads.indexOf('phone') : 1;
@@ -109,7 +109,8 @@ export async function syncWorkbook(orders, token) {
     if (i <= nameHead) return;
     const phone = String(r[phoneCol] || '').trim();
     const email = String(r[emailCol] || '').trim();
-    if (phone || email) contacts.push({ phone, email });
+    const fullName = String(r[0] || '').trim();
+    if (fullName || phone || email) contacts.push({ name: fullName, phone, email });
     if (!name) return;
     known.add(name);
     lastCustomer = Math.max(lastCustomer, i + 1);

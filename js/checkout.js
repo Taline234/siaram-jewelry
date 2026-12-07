@@ -400,7 +400,7 @@ async function applyVoucher() {
   renderSummary();
 }
 
-// The first-order code is checked with the phone and email typed so far; the order checks them again when it is placed.
+// The first-order code is checked with the name, phone and email typed so far; the order checks them again when it is placed.
 async function applyWelcome() {
   const form = root.querySelector('form');
   const msg = root.querySelector('.welcome-msg');
@@ -414,7 +414,8 @@ async function applyWelcome() {
   try {
     const res = await fetch(apiUrl('check-voucher'), {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'welcome', code, email: form.elements.email.value.trim(), phone: form.elements.phone.value.trim() }),
+      body: JSON.stringify({ kind: 'welcome', code, name: form.elements.customer_name.value.trim(),
+        email: form.elements.email.value.trim(), phone: form.elements.phone.value.trim() }),
     });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error);
