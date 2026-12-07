@@ -433,7 +433,7 @@ alter table public.order_items add column if not exists size text not null defau
 -- A different stone or pearl chosen on the product page ('' when made as shown), e.g. 'black zircon' or
 -- 'black zircon, blue freshwater pearls'. Such a piece is always made to order.
 alter table public.order_items add column if not exists stone text not null default '';
--- True when the piece was not in stock when ordered: made to order (3-4 weeks, paid by Whish, final sale).
+-- True when the piece was not in stock when ordered: made to order (usually 7-10 days, up to 2-3 weeks in busy seasons; paid by Whish, final sale).
 alter table public.order_items add column if not exists made_to_order boolean not null default false;
 -- One line per piece, metal, size and stone, split in two when only some are in stock (e.g. 1 in stock + 1 made to order).
 alter table public.order_items drop constraint if exists order_items_pkey;
@@ -1070,11 +1070,11 @@ begin
     v_total := v_total - v_discount;
   end if;
 
-  -- Pieces made to order take 3-4 weeks: a pick-up must be at least 4 weeks away.
-  if v_collect and v_pickup < v_today + 28
+  -- Pieces made to order usually take 7-10 days: a pick-up must be at least 10 days away.
+  if v_collect and v_pickup < v_today + 10
      and exists (select 1 from public.order_items where order_id = v_order_id and made_to_order) then
-    raise exception 'Pieces made to order take 3 to 4 weeks: please choose a pick-up date from %.',
-      to_char(v_today + 28, 'FMDD FMMonth YYYY') using errcode = 'P0001';
+    raise exception 'Pieces made to order usually take 7 to 10 days: please choose a pick-up date from %.',
+      to_char(v_today + 10, 'FMDD FMMonth YYYY') using errcode = 'P0001';
   end if;
 
   update public.orders

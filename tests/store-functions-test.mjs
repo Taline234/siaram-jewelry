@@ -85,7 +85,7 @@ test('guest order is saved and both emails are sent', async () => {
   assert.equal(shop.reply_to, 'rana@example.com');
   assert.match(shop.subject, /S016/);
   assert.match(shop.html, /NK-07 &middot; V-Bird Necklace/, 'the shop email shows the SKU');
-  assert.match(customer.html, /Crescent Moon Ring &times; 1<br><span[^>]*>18k rose gold &middot; EU 52 &middot; Made to order \(3–4 weeks, paid by Whish\)<\/span>/,
+  assert.match(customer.html, /Crescent Moon Ring &times; 1<br><span[^>]*>18k rose gold &middot; EU 52 &middot; Made to order \(usually 7–10 days, up to 2–3 weeks in busy seasons; paid by Whish\)<\/span>/,
     'emails show metal, size and whether the piece is made to order');
   assert.match(customer.html, /V-Bird Necklace &times; 1<br><span[^>]*>18k yellow gold &middot; In stock<\/span>/);
   assert.match(customer.html, /You will pay <strong>\$120\.00<\/strong>\s+in cash/);

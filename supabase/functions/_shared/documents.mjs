@@ -105,7 +105,7 @@ export function itemDescription(item) {
   const details = (c.details || []).filter(([k]) => k !== 'Size in the photos' && !(item.size && k === 'Length' && c.category === 'Bracelets'));
   if (item.size) parts.push(c.category === 'Rings' ? `Ring size ${item.size}` : `Length ${item.size}`);
   for (const [k, v] of details) parts.push(`${k}: ${v}`);
-  if (item.made_to_order) parts.push('Made to order (3–4 weeks), final sale');
+  if (item.made_to_order) parts.push('Made to order (usually 7–10 days), final sale');
   else if (c.category === 'Earrings') parts.push('Final sale: earrings cannot be returned or exchanged (hygiene)');
   return parts.join('\n');
 }

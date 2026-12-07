@@ -90,7 +90,7 @@ If, after taking payment, Siaram cannot supply the agreed piece and you do not a
 
 ## Production time and later changes
 
-Custom production and delivery normally take three to four weeks from production submission after approval and cleared deposit, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
+Custom production and delivery normally take 7 to 10 days, and up to two to three weeks in busy seasons such as Christmas and before summer, from production submission after approval and cleared deposit, within available delivery areas. Design development is additional. A special occasion date is guaranteed only if expressly agreed in writing.
 
 Changes after submission may not be possible. We quote any additional cost and revised timing for your approval. If we followed your approval of an incorrect spelling or size, correction, resizing or remaking may carry extra labour and material charges, depending on feasibility. Siaram errors are corrected at our expense.
 
@@ -116,13 +116,13 @@ We deliver within the Lebanese areas available at checkout or confirmed before a
 
 ## Pick-up
 
-Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday, between 10 am and 12 pm or between 2 pm and 4 pm; for pieces made to order, from four weeks ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
+Instead of delivery, you can choose free pick-up at checkout, or ask for it when you order by message. At checkout you choose a day and time, Monday to Friday, between 10 am and 12 pm or between 2 pm and 4 pm; for pieces made to order, from ten days ahead. We message you on WhatsApp to confirm your time and send you the pick-up address; if your time does not suit us, or your order is not ready by then, we suggest another. In-stock pieces you chose to pay in cash are paid when you pick them up. If you cannot come at the agreed time, contact us and we will arrange another.
 
 ## Delivery estimates
 
 In-stock orders normally reach you within two to three business days in Beirut and nearby (from Jnah to Dbayeh and up to Baabda), and within three to four business days elsewhere in Lebanon, after order acceptance and the required payment. Orders placed outside business hours begin processing on the next business day. Our business hours are Monday to Friday, 9 am to 5 pm, Lebanon time, excluding Lebanese public holidays.
 
-Standard designs that are out of stock and must be made normally reach you within three to four weeks of order acceptance and required payment. Bespoke delivery normally takes three to four weeks from production submission after design approval and cleared payment. The bespoke estimate does not include design development.
+Standard designs that are out of stock and must be made normally reach you within 7 to 10 days of order acceptance and required payment, and up to two to three weeks in busy seasons such as Christmas and before summer. Bespoke delivery normally takes the same time from production submission after design approval and cleared payment. The bespoke estimate does not include design development.
 
 These are estimated arrival times, not merely dispatch times. We will notify you of a material delay and provide a revised estimate when available. Tell us about an essential deadline before ordering; a particular date is guaranteed only if we expressly confirm it in writing.
 

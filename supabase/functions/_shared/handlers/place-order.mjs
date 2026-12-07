@@ -73,7 +73,7 @@ export default async (req) => {
             ${abroad || pickup
               ? '' // the payment and pick-up / shipping paragraphs below say what happens next
               : (saved.items || []).some((i) => i.made_to_order)
-                ? 'Pieces made for you arrive in about 3&ndash;4 weeks; anything in stock in 2&ndash;4 business days.'
+                ? 'Pieces made for you usually arrive in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons); anything in stock in 2&ndash;4 business days.'
                 : 'It should reach you within 2&ndash;4 business days.'}</p>
            ${paymentInstructionsHtml(saved)}${orderSummaryHtml(saved)}
            <p style="font-size:14px;line-height:1.6">Your receipt and your care and warranty card are attached.</p>`),

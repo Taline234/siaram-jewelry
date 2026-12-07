@@ -150,7 +150,7 @@ select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slu
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
       pg_temp.pickup(true, 1, '13:00')))$$, 'choose a pick-up time');
 select pg_temp.expect_error($$select place_order(pg_temp.order_json(null,'[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54","metal":"rose"}]',
-      pg_temp.pickup(true)))$$, 'made to order take 3 to 4 weeks');
+      pg_temp.pickup(true)))$$, 'made to order usually take 7 to 10 days');
 begin;
 select pg_temp.check((select r->>'fulfilment' = 'collection' and (r->>'delivery_fee')::numeric = 0 and r->>'payment_method' = 'cash'
                              and r->>'pickup_time' = '11:00' and (r->>'pickup_date')::date = (pg_temp.pickup(true, 29)->>'pickup_date')::date

@@ -153,7 +153,7 @@ function itemOptions(i) {
   const parts = [METALS[i.metal] || METALS.yellow];
   if (i.size) parts.push(i.size);
   if (i.stone) parts.push(`Made with ${i.stone} (we confirm the stone, availability and price with you before production)`);
-  parts.push(i.made_to_order ? 'Made to order (3–4 weeks, paid by Whish)' : 'In stock');
+  parts.push(i.made_to_order ? 'Made to order (usually 7–10 days, up to 2–3 weeks in busy seasons; paid by Whish)' : 'In stock');
   // Earrings are final sale for hygiene reasons.
   if (CATALOGUE[i.sku]?.category === 'Earrings') parts.push('Final sale: earrings cannot be returned or exchanged (hygiene)');
   return `<br><span style="font-size:13px;color:#6b665a">${parts.map(escapeHtml).join(' &middot; ')}</span>`;
@@ -256,7 +256,7 @@ export function paymentInstructionsHtml(order) {
   const { cash, whish, made, online, deposit, rest } = paymentSplit(order);
   const madeLine = (when) => p(`Your made-to-order pieces (<strong>${money(made)}</strong>) are paid by Whish in two parts: we will
 send you a payment link on WhatsApp for the 50% deposit (<strong>${money(deposit)}</strong>), and production starts once it is
-paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment link before ${when}. They take 3–4 weeks and are final sale.`);
+paid. The remaining <strong>${money(rest)}</strong> is paid by Whish payment link before ${when}. They are usually ready in 7–10 days (up to 2–3 weeks in busy seasons) and are final sale.`);
   const p = (html) => `<p style="font-size:15px;line-height:1.6">${html}</p>`;
   if (isPickup(order)) {
     return (cash ? p(`You will pay <strong>${money(cash)}</strong> in cash when you pick up your order.`) : '')

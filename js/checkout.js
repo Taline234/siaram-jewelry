@@ -35,7 +35,7 @@ const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2
 function pickupDates(madeToOrder) {
   const day = new Date();
   day.setHours(12, 0, 0, 0);
-  day.setDate(day.getDate() + (madeToOrder ? 28 : 1));
+  day.setDate(day.getDate() + (madeToOrder ? 10 : 1));
   const dates = [];
   while (dates.length < 30) {
     if (day.getDay() !== 0 && day.getDay() !== 6) {
@@ -239,7 +239,7 @@ function renderForm(profile) {
               <option value="">Choose&hellip;</option>
               ${PICKUP_TIMES.map((t) => `<option value="${t}">${timeLabel(t)}</option>`).join('')}</select></label>
           </div>
-          <p class="field-note">Monday to Friday, 10 am to 12 pm and 2 pm to 4 pm.${made ? ' Pieces made to order take 3&ndash;4 weeks, so the first dates are 4 weeks away.' : ''}
+          <p class="field-note">Monday to Friday, 10 am to 12 pm and 2 pm to 4 pm.${made ? ' Pieces made to order usually take 7&ndash;10 days, so the first dates are 10 days away. In busy seasons (Christmas and before summer) they can take up to 2&ndash;3 weeks: we will message you if your date needs to move.' : ''}
             We confirm your time on WhatsApp; if it doesn't suit us, we suggest another.</p>
         </fieldset>
       </fieldset>
@@ -249,7 +249,7 @@ function renderForm(profile) {
           time with you on WhatsApp before you pay. Customs clearance, import duties and taxes in your country are paid by you.</p>
         <p class="field-note only-local">We deliver within Lebanon${closed.length ? `, except ${closed.map(escapeHtml).join(', ')}` : ''}, by Wakilni.
           In-stock pieces arrive in 2&ndash;3 business days in Beirut and nearby (Jnah to Dbayeh, up to Baabda) and
-          3&ndash;4 business days elsewhere; pieces made to order in 3&ndash;4 weeks.
+          3&ndash;4 business days elsewhere; pieces made to order usually in 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons.
           The delivery fee is paid to the courier in cash. Your address also appears on your receipt.</p>
         <div class="address-fields">
         ${state.addresses.length ? `<label class="field"><span>Saved addresses</span>
@@ -443,7 +443,7 @@ function showConfirmation(order) {
        ${pay.made ? `<p>Your made-to-order pieces (<strong>${money(pay.made)}</strong>) are paid by Whish in two parts: we'll send
          you a payment link on WhatsApp for the 50% deposit (<strong>${money(pay.deposit)}</strong>), and production starts once
          it is paid. The remaining <strong>${money(pay.rest)}</strong> is paid by Whish payment link before ${collect ? 'you pick up your order' : 'we deliver your order'}.
-         They take 3&ndash;4 weeks and are final sale.</p>` : ''}`;
+         They are usually ready in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons) and are final sale.</p>` : ''}`;
   const handover = intl
     ? `<p>We'll confirm the shipping cost and delivery time with you on WhatsApp and add the shipping to your Whish payment link.
         Customs clearance, import duties and taxes in your country are paid by you.</p>`

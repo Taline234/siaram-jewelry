@@ -87,14 +87,14 @@ export function stockSplit(stock, item) {
 export const inStock = (stock, item) => stockSplit(stock, item).made === 0;
 
 // Valentine's Day: the last day to order so a piece arrives in time, shown only in the weeks before it.
-// Made to order: 4 weeks before 14 February, shown from 2 January. In stock: 4 business days before the last
+// Made to order: 3 weeks before 14 February (Valentine's is busy, so the longest making time), shown from 2 January. In stock: 4 business days before the last
 // weekday on or before 14 February, shown from the day after the made-to-order date.
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export function valentineNote(madeToOrder, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const vday = new Date(today.getFullYear() + (today.getMonth() > 1 ? 1 : 0), 1, 14);
   const madeBy = new Date(vday);
-  madeBy.setDate(madeBy.getDate() - 28);
+  madeBy.setDate(madeBy.getDate() - 21);
   const arrive = new Date(vday);
   while (arrive.getDay() === 0 || arrive.getDay() === 6) arrive.setDate(arrive.getDate() - 1);
   const readyBy = new Date(arrive);
@@ -110,7 +110,7 @@ export function valentineNote(madeToOrder, now = new Date()) {
 }
 
 const READY = 'In stock &middot; delivered in 2&ndash;4 business days, or free pick-up';
-const MADE = 'Made to order &middot; ready in 3&ndash;4 weeks, 50% deposit by Whish, final sale';
+const MADE = 'Made to order &middot; usually ready in 7&ndash;10 days (up to 2&ndash;3 weeks in busy seasons), 50% deposit by Whish, final sale';
 
 // In the cart, a line that is only partly in stock also offers to order just the pieces in stock
 // (cart.js handles the .order-ready button).
@@ -119,7 +119,7 @@ export function availabilityHtml(stock, item, { choice = false } = {}) {
   if (!made) return `<span class="availability in-stock">${READY}</span>${valentineNote(false)}`;
   if (!ready) return `<span class="availability made-to-order">${MADE}</span>${valentineNote(true)}`;
   return `<span class="availability made-to-order">${ready} in stock + ${made} made to order</span>
-    <span class="availability-note">The ${made === 1 ? 'piece' : `${made} pieces`} made to order ${made === 1 ? 'takes' : 'take'} 3&ndash;4 weeks
+    <span class="availability-note">The ${made === 1 ? 'piece' : `${made} pieces`} made to order ${made === 1 ? 'is' : 'are'} usually ready in 7&ndash;10 days, up to 2&ndash;3 weeks in busy seasons
       (50% deposit by Whish, final sale), and your whole order is delivered or ready to pick up together once everything is
       ready.${choice ? ` Happy to wait? Keep ${item.quantity}. Or <button type="button" class="link-btn order-ready">only order the
       ${ready} in stock</button> to receive ${ready === 1 ? 'it' : 'them'} in 2&ndash;4 business days.` : ''}</span>${valentineNote(true)}`;

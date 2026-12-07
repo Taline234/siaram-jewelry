@@ -273,24 +273,24 @@ await page.goto(`${ORIGIN}/product-v-bird-necklace.html`);
 await page.waitForSelector('.add-to-cart');
 assert.equal(await page.locator('.product-price').textContent(), '$120.00');
 assert.equal(await page.locator('.product-actions a[href^="mailto:"]').count(), 0);
-assert.match(await page.locator('[data-metal-note=yellow]').textContent(), /If this piece is out of stock in yellow gold, it is made to order: allow 3 to 4 weeks/);
+assert.match(await page.locator('[data-metal-note=yellow]').textContent(), /If this piece is out of stock in yellow gold, it is made to order: usually 7–10 days, up to 2–3 weeks in busy seasons/);
 assert.ok(await page.locator('[data-metal-note=other]').isHidden(), 'the rose and white gold note only shows for those metals');
 assert.match(await page.locator('.made-to-order-terms').textContent(), /including any piece with a different stone or pearl, are paid by Whish\s+payment link: a 50% deposit before production and 50% before delivery or pick-up\. They are final sale\./);
 await page.waitForSelector('.stock-status .availability');
 assert.match(await page.locator('.stock-status').textContent(), /In stock · delivered in 2–4 business days/, 'yellow gold is in stock');
 await page.selectOption('.product-buy .qty-select', '2');
-assert.match(await page.locator('.stock-status').textContent(), /1 in stock \+ 1 made to order\s+The piece made to order takes 3–4 weeks\s+\(50% deposit by Whish, final sale\), and your whole order is delivered or ready to pick up together/,
+assert.match(await page.locator('.stock-status').textContent(), /1 in stock \+ 1 made to order\s+The piece made to order is usually ready in 7–10 days, up to 2–3 weeks in busy seasons\s+\(50% deposit by Whish, final sale\), and your whole order is delivered or ready to pick up together/,
   'asking for more than is in stock says 1 in stock + 1 made to order before the order, as the database will decide');
 await page.selectOption('.product-buy .qty-select', '1');
 assert.match(await page.locator('.stock-status').textContent(), /In stock/, 'back to one: in stock again');
 await page.click('.metal-choice:has([value=rose])');
 assert.ok(await page.locator('[data-metal-note=other]').isVisible() && await page.locator('[data-metal-note=yellow]').isHidden(), 'choosing rose gold shows the rose and white gold note');
-assert.match(await page.locator('.stock-status').textContent(), /Made to order · ready in 3–4 weeks, 50% deposit by Whish, final sale/, 'rose gold is made to order');
+assert.match(await page.locator('.stock-status').textContent(), /Made to order · usually ready in 7–10 days \(up to 2–3 weeks in busy seasons\), 50% deposit by Whish, final sale/, 'rose gold is made to order');
 assert.ok(await page.locator('#alt-stone').isHidden(), 'the different stone list stays folded away until asked for');
 await page.click('.alt-stone summary');
 await page.selectOption('#alt-stone', 'black zircon');
 await page.waitForSelector('#alt-stone-dialog[open]');
-assert.match(await page.locator('#alt-stone-dialog').textContent(), /Made to order[\s\S]*Please allow 3 to 4 weeks/, 'choosing a different stone says at once that it is made to order');
+assert.match(await page.locator('#alt-stone-dialog').textContent(), /Made to order[\s\S]*usually 7–10 days, up to 2–3 weeks in busy seasons/, 'choosing a different stone says at once that it is made to order');
 assert.match(await page.locator('#alt-stone-dialog').textContent(), /confirm the stone, its availability and the price/);
 await page.click('#alt-stone-dialog .mto-cancel');
 assert.equal(await page.inputValue('#alt-stone'), '', 'cancelling puts the piece back to the stones shown');
@@ -366,12 +366,14 @@ assert.ok(await page.locator('.pay-choice').isHidden(), 'no cash / online choice
 assert.match(await page.locator('.summary-lines').textContent(),
   /50% deposit by Whish before production\s*\$35\.00\s*By Whish before delivery\s*\$35\.00/,
   'the rose gold piece is made to order: a 50% deposit by Whish, and the rest before delivery');
-// A pick-up with a made-to-order piece: the first pick-up day is 4 weeks away, on a weekday.
+// A pick-up with a made-to-order piece: the first pick-up day is 10 days away, on a weekday.
 await page.check('[name=fulfilment][value=collection]', { force: true });
 assert.ok(await page.locator('.pickup-fields').isVisible(), 'a pick-up asks for the day and time');
 const firstDay = await page.locator('[name=pickup_date] option').nth(1).getAttribute('value');
-const fourWeeks = new Date(); fourWeeks.setDate(fourWeeks.getDate() + 28); fourWeeks.setHours(0, 0, 0, 0);
-assert.ok(new Date(`${firstDay}T12:00:00`) >= fourWeeks, `the first pick-up day (${firstDay}) is at least 4 weeks away`);
+const tenDays = new Date(); tenDays.setDate(tenDays.getDate() + 10); tenDays.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${firstDay}T12:00:00`) >= tenDays, `the first pick-up day (${firstDay}) is at least 10 days away`);
+const latestFirst = new Date(); latestFirst.setDate(latestFirst.getDate() + 13); latestFirst.setHours(0, 0, 0, 0);
+assert.ok(new Date(`${firstDay}T12:00:00`) <= latestFirst, `the first pick-up day (${firstDay}) is not weeks away`);
 assert.ok(![0, 6].includes(new Date(`${firstDay}T12:00:00`).getDay()), 'pick-up days are weekdays');
 assert.deepEqual((await page.locator('[name=pickup_time] option').allTextContents()).slice(1),
   ['10:00 am', '11:00 am', '12:00 pm', '2:00 pm', '3:00 pm', '4:00 pm']);
