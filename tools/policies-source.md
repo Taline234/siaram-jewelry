@@ -18,6 +18,8 @@ Photographs show the design, but screen settings may affect colour and photograp
 
 Prices are quoted in US dollars. The price, any applicable taxes or charges, delivery fee and payment arrangements will be shown or confirmed before you commit to the order. If we deliver your order, you are responsible for paying the delivery fee, which is disclosed before you place your order even when you pay it directly to the courier. Pick-up is free. For international orders, you are also responsible for customs clearance, import duties, taxes and any related fees, as set out in our Shipping policy. At checkout you confirm that you agree to these delivery and returns terms.
 
+New subscribers to our mailing list receive a personal code for 10% off the jewellery in their first order on our website. The code can be used once, within 30 days of receiving it (for codes received before our website launched, within 30 days of the launch day), and only by customers who have not bought from Siaram before, online or in person. It does not apply to delivery fees and cannot be exchanged for cash; it can be used together with a gift voucher.
+
 A written quotation is valid for 48 hours unless it states another expiry time. After acceptance and the required payment, we will not increase the agreed price because gold prices change. Customer-requested changes require a separate approved quotation.
 
 ## Placing and accepting orders
@@ -279,6 +281,8 @@ Siaram Jewelry is responsible for the customer information described here. Conta
 ## Information we collect and why
 
 When you enquire or place an order, we collect your name, contact details, delivery arrangements, order details and relevant messages. We use them to answer you, confirm and fulfil orders, arrange payment and delivery, and handle returns, repairs and complaints. You can shop as a guest. Required checkout fields are marked; without essential contact, payment or delivery information, we may be unable to complete an order.
+
+If you use a first-order code, we check the phone number and email you give at checkout against our order records and customer list, only to confirm that it is your first order with us.
 
 If you choose an account, we keep your login information, saved addresses, order history and the cart and wishlist information associated with the enabled features. These features help you manage purchases and preferences. You may optionally provide your birthday so we can send you a birthday message; it is not required to create an account or make a purchase. Birthday messages are sent only if you have chosen the relevant marketing channel.
 

@@ -29,6 +29,7 @@ let calls;
 let emails;
 let lastError;
 let running;
+let pastCustomers; // what the sync sent to set_past_customers
 
 function cellsOf(range) {
   const m = /^'(.+)'!([A-Z])(\d+)(?::([A-Z])(\d*))?$/.exec(decodeURIComponent(range));
@@ -63,6 +64,7 @@ beforeEach(() => {
       if (name === 'cron_secret_ok') return reply(200, body.p_secret === 'right');
       if (name === 'workbook_orders') return reply(200, db);
       if (name === 'claim_workbook_sync') { const ok = !running; running = true; return reply(200, ok); }
+      if (name === 'set_past_customers') { pastCustomers = body.p; return reply(200, body.p.length); }
       if (name === 'finish_workbook_sync') { const prev = lastError; lastError = body.p_error || null; running = false; return reply(200, prev); }
     }
     if (u.hostname === 'sheets.googleapis.com' && unavailable > 0) {
@@ -203,4 +205,11 @@ test('a longer Google outage is reported once', async () => {
   assert.match(lastError, /503|unavailable/);
   assert.equal(emails.length, 1);
   unavailable = 0;
+});
+
+test('the phones and emails on the Customers tab are sent to the database for the first-order code', async () => {
+  sheet.Customers = [['Name', 'Phone', 'Instagram', 'Email'], ['Maya', '+961 3 123 456', '@maya', ''], ['Lea', '', '', 'lea@example.com'], ['', '', '', '']];
+  const res = await workbookSync(new Request('https://x/functions/v1/workbook-sync', { method: 'POST', headers: { 'x-cron-secret': 'right' } }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(pastCustomers, [{ phone: '+961 3 123 456', email: '' }, { phone: '', email: 'lea@example.com' }]);
 });

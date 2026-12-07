@@ -5,7 +5,7 @@ import {
 } from '../store.mjs';
 import { careWarrantyPdf, receiptPdf } from '../documents.mjs';
 
-const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'submission_id',
+const FIELDS = ['customer_name', 'email', 'phone', 'fulfilment', 'payment_method', 'governorate', 'city', 'street', 'building', 'floor', 'notes', 'voucher_code', 'welcome_code', 'submission_id',
   'gift_recipient_name', 'gift_recipient_phone', 'gift_message', 'preferred_contact', 'pickup_date', 'pickup_time', 'country', 'postal_code'];
 
 export default async (req) => {

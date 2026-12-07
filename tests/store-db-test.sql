@@ -194,6 +194,45 @@ rollback;
 select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
   '{"payment_method":"card"}'))$$, 'choose cash or a Whish payment link');
 
+-- 10% off a first order with a welcome code (rolled back).
+begin;
+select pg_temp.check(phone_key('+961 3 123 456') = '3123456' and phone_key('03 123456') = '3123456'
+                     and phone_key('00961 70 000 000') = '70000000' and phone_key('12') is null,
+  'phone numbers match whatever way they are typed');
+select pg_temp.check(issue_welcome_code('rana@example.com') is null, 'someone who already ordered gets no welcome code');
+create temp table wc as select issue_welcome_code('New@Example.com') as code;
+select pg_temp.check((select code ~ '^WELCOME10-[A-Z2-9]{6}$' from wc)
+                     and issue_welcome_code('new@example.com') = (select code from wc),
+  'a new subscriber gets one code, the same one if they sign up again');
+select pg_temp.check((select (check_welcome_code(lower(code), 'new@example.com', '+961 71 111 111'))->>'percent' = '10' from wc),
+  'the checkout accepts the code for a new customer (in any letter case)');
+select pg_temp.expect_error($$select check_welcome_code('WELCOME10-NOPE00', 'new@example.com', '')$$, 'could not find this code');
+select pg_temp.expect_error($$select check_welcome_code((select code from wc), 'other@example.com', '+961 70 000 000')$$,
+  'ordered from us before');
+select set_past_customers('[{"phone":"03 222 333","email":""},{"phone":"","email":"Shop@Example.com"}]'::jsonb);
+select pg_temp.expect_error($$select check_welcome_code((select code from wc), 'x@example.com', '+961 3 222 333')$$,
+  'ordered from us before');
+select pg_temp.expect_error($$select check_welcome_code((select code from wc), 'shop@example.com', '')$$, 'ordered from us before');
+select pg_temp.check(set_past_customers('[]'::jsonb) = 2, 'an empty Customers list never clears the past customers');
+select pg_temp.check((select (r->>'discount_percent')::numeric = 10 and (r->>'discount_amount')::numeric = 8.5
+                             and (r->>'total')::numeric = 76.5 and (r->>'subtotal')::numeric = 85
+    from (select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      jsonb_build_object('email','new@example.com','phone','+961 71 111 111','welcome_code',(select code from wc))))) t(r)),
+  'a first order with the code is 10% off the jewellery: $85 becomes $76.50');
+select pg_temp.check((select used_at is not null and order_id is not null from welcome_codes where code = (select code from wc)),
+  'the code is marked used with its order');
+select pg_temp.expect_error($$select place_order(pg_temp.order_json('Beirut','[{"slug":"crescent-moon-ring","quantity":1,"size":"EU 54"}]',
+      jsonb_build_object('email','third@example.com','phone','+961 76 555 555','welcome_code',(select code from wc))))$$,
+  'already been used');
+select pg_temp.check(issue_welcome_code('new@example.com') is null, 'a used code is not sent again');
+update store_settings set launch_date = (now() at time zone 'Asia/Beirut')::date - 40 where id = 1;
+insert into welcome_codes (code, email, issued_at) values ('WELCOME10-OLDOLD', 'old@example.com', now() - interval '45 days');
+select pg_temp.expect_error($$select check_welcome_code('WELCOME10-OLDOLD', 'old@example.com', '+961 71 999 999')$$, 'was valid until');
+update store_settings set launch_date = (now() at time zone 'Asia/Beirut')::date - 10 where id = 1;
+select pg_temp.check((select check_welcome_code('WELCOME10-OLDOLD', 'old@example.com', '+961 71 999 999')) is not null,
+  'a code given before launch counts its 30 days from the launch day');
+rollback;
+
 -- A repeated submission returns the first order instead of creating a second one.
 create temp table dup as select count(*) as n from orders;
 select pg_temp.check((

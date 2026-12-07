@@ -23,6 +23,10 @@ on it and say "read HANDOVER.md first".
 - Payment: in-stock pieces are **cash** (to the courier on delivery, or at pick-up) or a Whish payment link; made-to-order,
   custom and personalised pieces are a 50% deposit (Whish link on WhatsApp) and 50% before delivery or pick-up. Pick-up:
   the customer picks a weekday and a time (10 am, 11 am, 12 pm, 2 pm, 3 pm or 4 pm) at checkout. Gift-voucher credit is applied first. The delivery fee is always paid to the courier in cash, never by voucher.
+- 10% off a first order: each new mailing-list subscriber gets their own code (`WELCOME10-XXXXXX`) in the welcome email,
+  for 10% off the jewellery (not delivery) in one first website order, valid 30 days (from the launch day for codes given
+  before it: set `store_settings.launch_date` on launch day). Refused for anyone whose phone or email is on a past order or
+  on the Customers tab of the finance workbook (copied to `past_customers` by `workbook-sync`). Schema: "welcome codes".
 - Customers must be 18+ (tick box); birthday optional. Marketing by email/WhatsApp is opt-in.
 - Gift vouchers: from $100, valid 6 months, jewellery only. Inactive accounts: reminder at 12 months,
   deletion notice at 24 months, deleted 30 days later; orders are kept.

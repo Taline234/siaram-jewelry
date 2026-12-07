@@ -721,6 +721,147 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.order_summary(uuid) from public, anon, authenticated;
 
+-- ---------------------------------------------------------------- 10% off a first order (welcome codes)
+-- Each new mailing-list subscriber gets their own code in the welcome email: 10% off the jewellery in their first
+-- website order (delivery stays full price). A code works once, for 30 days from the later of the day it was given
+-- and the launch day (store_settings.launch_date; until that is set, codes do not expire), and only for someone who
+-- has not bought from Siaram before: the phone and email at checkout are checked against past orders (website and
+-- recorded sales) and against the Customers tab of the finance workbook (past_customers, refreshed by workbook-sync).
+alter table public.store_settings add column if not exists launch_date date;
+alter table public.orders add column if not exists welcome_code text;
+
+create table if not exists public.welcome_codes (
+  code       text primary key,
+  email      text not null unique,
+  issued_at  timestamptz not null default now(),
+  order_id   uuid references public.orders (id) on delete set null,
+  used_at    timestamptz
+);
+alter table public.welcome_codes enable row level security;
+
+create table if not exists public.past_customers (
+  phone_key  text,
+  email      text
+);
+create index if not exists past_customers_phone_idx on public.past_customers (phone_key);
+create index if not exists past_customers_email_idx on public.past_customers (email);
+alter table public.past_customers enable row level security;
+
+-- Phone numbers are compared on their digits without 00, +961 or a leading 0, so '+961 3 123 456', '03 123456'
+-- and '3123456' are the same number. Fewer than 6 digits is not a phone number.
+create or replace function public.phone_key(p text) returns text
+language sql immutable as $$
+  select case when length(k) >= 6 then k end
+    from (select regexp_replace(regexp_replace(regexp_replace(coalesce(p, ''), '\D', '', 'g'), '^(00)?961', ''), '^0+', '') as k) x;
+$$;
+
+-- Has this email or phone bought from Siaram before? (Cancelled orders do not count; p_except is the order being placed.)
+create or replace function public.is_past_customer(p_email text, p_phone text, p_except uuid default null) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.orders o
+                  where o.status <> 'cancelled' and o.id is distinct from p_except
+                    and (lower(o.email) = nullif(lower(trim(coalesce(p_email, ''))), '')
+                         or public.phone_key(o.phone) = public.phone_key(p_phone)))
+      or exists (select 1 from public.past_customers c
+                  where c.email = nullif(lower(trim(coalesce(p_email, ''))), '')
+                     or c.phone_key = public.phone_key(p_phone));
+$$;
+revoke all on function public.is_past_customer(text, text, uuid) from public, anon, authenticated;
+
+-- The code for a new subscriber (the same one if they sign up again; none once it is used, or for a past customer).
+create or replace function public.issue_welcome_code(p_email text) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_email text := lower(trim(coalesce(p_email, '')));
+  v_row   public.welcome_codes;
+  v_code  text;
+begin
+  select * into v_row from public.welcome_codes where email = v_email;
+  if found then
+    return case when v_row.used_at is null then v_row.code end;
+  end if;
+  if v_email = '' or public.is_past_customer(v_email, null) then
+    return null;
+  end if;
+  loop
+    v_code := 'WELCOME10-' || (select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1), '')
+                                 from generate_series(1, 6));
+    begin
+      insert into public.welcome_codes (code, email) values (v_code, v_email);
+      return v_code;
+    exception when unique_violation then
+      select * into v_row from public.welcome_codes where email = v_email;
+      if found then
+        return case when v_row.used_at is null then v_row.code end;
+      end if;
+    end;
+  end loop;
+end $$;
+revoke all on function public.issue_welcome_code(text) from public, anon, authenticated;
+
+-- The welcome code if it can be used for this email and phone; otherwise a message for the customer.
+create or replace function public.usable_welcome_code(p_code text, p_email text, p_phone text,
+                                                      p_lock boolean default false, p_except uuid default null)
+returns public.welcome_codes
+language plpgsql security definer set search_path = public as $$
+declare
+  v_code   public.welcome_codes;
+  v_launch date;
+  v_until  date;
+begin
+  if p_lock then
+    select * into v_code from public.welcome_codes where code = upper(trim(coalesce(p_code, ''))) for update;
+  else
+    select * into v_code from public.welcome_codes where code = upper(trim(coalesce(p_code, '')));
+  end if;
+  if not found then
+    raise exception 'We could not find this code. Please check it and try again.' using errcode = 'P0001';
+  end if;
+  if v_code.used_at is not null then
+    raise exception 'This code has already been used.' using errcode = 'P0001';
+  end if;
+  select launch_date into v_launch from public.store_settings where id = 1;
+  if v_launch is not null then
+    v_until := greatest((v_code.issued_at at time zone 'Asia/Beirut')::date, v_launch) + 30;
+    if (now() at time zone 'Asia/Beirut')::date > v_until then
+      raise exception 'This code was valid until %.', to_char(v_until, 'FMDD FMMonth YYYY') using errcode = 'P0001';
+    end if;
+  end if;
+  if public.is_past_customer(p_email, p_phone, p_except) then
+    raise exception 'This code is for a first order with Siaram, and it looks like you have ordered from us before, so it cannot be used here. Thank you for coming back to us!'
+      using errcode = 'P0001';
+  end if;
+  return v_code;
+end $$;
+revoke all on function public.usable_welcome_code(text, text, text, boolean, uuid) from public, anon, authenticated;
+
+-- For the checkout's Apply button (service role only, through the check-voucher function).
+create or replace function public.check_welcome_code(p_code text, p_email text, p_phone text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_code public.welcome_codes := public.usable_welcome_code(p_code, p_email, p_phone);
+begin
+  return jsonb_build_object('code', v_code.code, 'percent', 10);
+end $$;
+revoke all on function public.check_welcome_code(text, text, text) from public, anon, authenticated;
+
+-- The phones and emails on the Customers tab of the finance workbook (workbook-sync, every 10 minutes).
+-- An empty list is ignored, so a failed read of the sheet never opens the offer to everyone.
+create or replace function public.set_past_customers(p jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+begin
+  if jsonb_typeof(p) <> 'array' or jsonb_array_length(p) = 0 then
+    return (select count(*) from public.past_customers);
+  end if;
+  delete from public.past_customers where true;
+  insert into public.past_customers (phone_key, email)
+  select public.phone_key(x->>'phone'), nullif(lower(trim(coalesce(x->>'email', ''))), '')
+    from jsonb_array_elements(p) x
+   where public.phone_key(x->>'phone') is not null or nullif(trim(coalesce(x->>'email', '')), '') is not null;
+  return (select count(*) from public.past_customers);
+end $$;
+revoke all on function public.set_past_customers(jsonb) from public, anon, authenticated;
+
 create or replace function public.place_order(p jsonb, p_user_id uuid default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -745,6 +886,8 @@ declare
   v_existing  uuid;
   v_today     date := (now() at time zone 'Asia/Beirut')::date;
   v_pickup    date;
+  v_welcome   public.welcome_codes;
+  v_off       numeric(10,2) := 0;
 begin
   -- A repeated submission (double click, retry after a dropped connection) returns the order already placed.
   if coalesce(p->>'submission_id', '') <> '' then
@@ -906,9 +1049,17 @@ begin
     v_subtotal := v_subtotal + v_product.price * v_qty;
   end loop;
 
-  -- The total is the price of the jewellery, paid by Whish or in cash on delivery. The delivery
-  -- fee is paid to the courier in cash, so it is not included, and a gift voucher cannot cover it.
-  v_total := v_subtotal;
+  -- A welcome code: 10% off the jewellery in a first order, piece by piece as the workbook works it out.
+  if coalesce(trim(p->>'welcome_code'), '') <> '' then
+    v_welcome := public.usable_welcome_code(p->>'welcome_code', p->>'email', p->>'phone', true, v_order_id);
+    select coalesce(sum(round(unit_price * quantity * 10 / 100, 2)), 0) into v_off
+      from public.order_items where order_id = v_order_id;
+    update public.welcome_codes set used_at = now(), order_id = v_order_id where code = v_welcome.code;
+  end if;
+
+  -- The total is the price of the jewellery (less any welcome discount), paid by Whish or in cash on delivery. The
+  -- delivery fee is paid to the courier in cash, so it is not included, and a gift voucher cannot cover it.
+  v_total := v_subtotal - v_off;
 
   if coalesce(trim(p->>'voucher_code'), '') <> '' then
     v_voucher := public.voucher_for_recipient(p->>'voucher_code', p->>'email', p->>'phone', true);
@@ -927,7 +1078,8 @@ begin
   end if;
 
   update public.orders
-     set subtotal = v_subtotal, voucher_code = v_voucher.code, voucher_amount = v_discount, total = v_total
+     set subtotal = v_subtotal, voucher_code = v_voucher.code, voucher_amount = v_discount, total = v_total,
+         discount_percent = case when v_off > 0 then 10 else 0 end, discount_amount = v_off, welcome_code = v_welcome.code
    where id = v_order_id;
 
   if p_user_id is not null then

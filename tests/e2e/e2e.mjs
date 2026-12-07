@@ -76,6 +76,8 @@ await page.waitForFunction(() => /already on our list/.test(document.querySelect
 const welcome = (await setState({})).emails.filter((e) => e.subject === 'Welcome to Siaram');
 assert.equal(welcome.length, 1, 'one welcome email, not one per sign-up attempt');
 const unsubLink = welcome[0].html.match(/unsubscribe\.html\?t=([0-9a-f-]{36})/)[1];
+const welcomeCode = welcome[0].html.match(/WELCOME10-[A-Z2-9]{6}/)?.[0];
+assert.ok(welcomeCode, 'the welcome email gives a 10% first-order code');
 await setState({ emails: [] });
 step('home shows the horseshoe bestsellers; the sign-up saves the email once, with its consent wording, and sends a welcome email');
 
@@ -426,6 +428,40 @@ assert.equal(await page.locator('.nav-store .cart-count').isHidden(), true);
 assert.equal(await page.evaluate(() => localStorage.getItem('siaram-cart')), null);
 step(`guest order ${ref} saved, voucher used, emails to shop + customer, cart emptied`);
 
+// ------------------------------------------------ 10% off a first order
+// The code from Maya's welcome email: refused with the phone of someone who has ordered before, accepted for her.
+await page.evaluate(() => localStorage.setItem('siaram-cart', JSON.stringify([{ slug: 'v-bird-necklace', quantity: 1, metal: 'rose', size: '', stone: '' }])));
+await page.goto(`${ORIGIN}/checkout.html`);
+await page.waitForSelector('[name=welcome_code]');
+await page.fill('[name=customer_name]', 'Maya Aoun');
+await page.fill('[name=email]', 'maya@example.com');
+await page.fill('[name=phone]', '+961 3 123 456');
+await page.fill('[name=welcome_code]', welcomeCode);
+await page.click('.welcome-apply');
+await page.waitForFunction(() => /ordered from us before/.test(document.querySelector('.welcome-msg').textContent));
+assert.doesNotMatch(await page.locator('.summary-lines').textContent(), /10% off/);
+await page.fill('[name=phone]', '+961 71 444 555');
+await page.click('.welcome-apply');
+await page.waitForFunction(() => /Code applied/.test(document.querySelector('.welcome-msg').textContent));
+assert.match(await page.locator('.summary-lines').textContent(), /First order 10% off\s*−\$12\.00/);
+assert.match(await page.locator('.summary-lines').textContent(), /50% deposit by Whish before production\s*\$54\.00/, '10% off the made-to-order piece too');
+await page.check('[name=preferred_contact][value=WhatsApp]');
+await page.selectOption('[name=governorate]', 'Beirut');
+await page.fill('[name=city]', 'Achrafieh');
+await page.fill('[name=street]', 'Rue Monnot');
+await page.check('[name=age_confirmed]');
+await page.check('[name=accept_terms]');
+await page.click('button[type=submit]');
+await page.waitForSelector('.order-done');
+assert.match(await page.locator('.order-done').textContent(), /50% deposit \(\$54\.00\)/);
+const [firstOrder] = await q("select * from orders where email = 'maya@example.com'");
+assert.deepEqual([Number(firstOrder.subtotal), Number(firstOrder.discount_amount), Number(firstOrder.total), firstOrder.welcome_code],
+  [120, 12, 108, welcomeCode]);
+({ emails } = await setState({}));
+await setState({ emails: [] });
+assert.match(emails.find((e) => e.to[0] === 'maya@example.com').html, /First order 10% off[\s\S]*\$12\.00/);
+step('a first-order code from the welcome email: refused for a past customer, 10% off for a new one');
+
 // ------------------------------------------------ accounts
 await page.goto(`${ORIGIN}/account.html`);
 await page.waitForSelector('[data-form=signup]');
@@ -699,8 +735,8 @@ assert.equal(sw, 390, 'no horizontal scroll on phone');
 step('mobile layout has no horizontal scroll');
 
 console.log('   failed requests:', failed);
-const expected = ['400 /sb/functions/v1/check-voucher', '400 /sb/auth/v1/token?grant_type=password'];
-assert.deepEqual(failed, expected, 'only the deliberate failures (expired voucher, wrong password)');
+const expected = ['400 /sb/functions/v1/check-voucher', '400 /sb/functions/v1/check-voucher', '400 /sb/auth/v1/token?grant_type=password'];
+assert.deepEqual(failed, expected, 'only the deliberate failures (expired voucher, first-order code for a past customer, wrong password)');
 assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
 step('no JavaScript errors');
 await browser.close();
