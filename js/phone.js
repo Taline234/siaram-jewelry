@@ -1,7 +1,8 @@
 // Country code picker for every phone box on the site (<input type="tel">), including the ones the store draws later
-// (checkout, account, Record a Sale). A flag and code sit in front of the box; the box itself always holds the whole
-// number with its code ("+961 70 123 456"), so the forms and the database need no change. A number typed with a
-// leading 0 ("03 123 456") gets the chosen code instead of the 0, and typing "+44..." switches the flag by itself.
+// (checkout, account, Record a Sale). A flag and code sit in front of the box, and the box holds only the local number
+// ("3 506 235"). Everything that reads the box (input.value, FormData) still gets the whole number with its code
+// ("+961 3 506 235"), and setting input.value to a whole number picks the flag, so the forms and database need no change.
+// A leading 0 ("03 506 235") is dropped, and typing or pasting "+44...", "0044..." or "961..." switches the flag.
 (() => {
   // [ISO code, name, dialling code]. Lebanon first, then the countries customers most often write from, then the rest.
   const COUNTRIES = [
@@ -66,19 +67,33 @@
     return BY_CODE.find((c) => digits.startsWith(`+${c[2]}`)) || null;
   }
 
-  // "03 123 456" with Lebanon chosen -> "+961 3 123 456"; "0044 7..." -> "+44 7..."; numbers with + are kept.
-  function complete(value, country) {
-    const v = value.trim();
-    if (!v || v.replace(/\D/g, '') === country[2]) return '';
-    if (v.startsWith('+')) return v;
-    if (v.startsWith('00')) return `+${v.slice(2).trim()}`;
-    return `+${country[2]} ${v.replace(/^0+/, '')}`;
+  const NATIVE = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+  // "961 3 506 235" -> "3 506 235" (the code's digits may have spaces between them).
+  const dropCode = (v, c) => v.replace(new RegExp(`^${c[2].split('').join('\\s*')}\\s*`), '').trim();
+
+  // Splits what is in the box into [country, local number]. "+44 7700..." / "0044 7700..." -> United Kingdom;
+  // "961 3 506 235" with Lebanon chosen -> Lebanon, "3 506 235"; "03 506 235" -> "3 506 235".
+  function split(value, country) {
+    let v = String(value ?? '').trim();
+    if (v.startsWith('00')) v = `+${v.slice(2)}`;
+    if (v.startsWith('+')) {
+      const found = countryOf(v, country);
+      if (found) return [found, dropCode(v.replace(/^\+\s*/, ''), found)];
+      return [country, v.replace(/^\+\s*/, '')];
+    }
+    // The code typed without its "+" ("961 3 506 235"), when what follows is long enough to be a whole number.
+    const digits = v.replace(/\D/g, '');
+    if (digits.startsWith(country[2]) && digits.length - country[2].length >= 7) {
+      v = dropCode(v, country);
+    }
+    return [country, v.replace(/^0+\s*/, '')];
   }
 
   function enhance(input) {
     if (input.dataset.phoneReady) return;
     input.dataset.phoneReady = '1';
-    let country = countryOf(input.value, null) || COUNTRIES[0];
+    let country = countryOf(NATIVE.get.call(input), null) || COUNTRIES[0];
 
     const wrap = document.createElement('span');
     wrap.className = 'phone-field';
@@ -100,39 +115,56 @@
       select.value = country[0];
       shown.textContent = `${flag(country[0])} +${country[2]}`;
     };
+    // Puts a whole or local number in the box: the code goes to the picker, the rest stays in the box.
+    const place = (value, final) => {
+      const raw = NATIVE.get.call(input);
+      let [found, local] = split(value, country);
+      if (!final) {
+        // While typing: leave "+4" or "00" alone until it is a whole country code, and keep a leading 0
+        // until the box is left.
+        const coded = /^\s*(\+|00)/.test(value);
+        if (coded && !countryOf(String(value).trim().replace(/^00/, '+'), null)) return;
+        if (!coded && local === raw.replace(/^0+\s*/, '')) local = raw;
+      }
+      if (found !== country) { country = found; show(); }
+      if (local !== raw) NATIVE.set.call(input, local);
+    };
+    // The whole number, as every form and the database expect it.
+    const whole = () => {
+      const local = split(NATIVE.get.call(input), country)[1];
+      return local ? `+${country[2]} ${local}` : '';
+    };
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: whole,
+      set: (v) => place(v, true),
+    });
+    place(NATIVE.get.call(input), true);
     show();
 
     select.addEventListener('change', () => {
-      const old = country;
       country = COUNTRIES.find((c) => c[0] === select.value) || country;
       show();
-      // Swap the code already in the box for the new one.
-      const v = input.value.trim();
-      if (v.startsWith(`+${old[2]}`)) input.value = `+${country[2]} ${v.slice(old[2].length + 1).trim()}`.trim();
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
     });
-    input.addEventListener('focus', () => {
-      if (!input.value.trim()) input.value = `+${country[2]} `;
-    });
-    input.addEventListener('input', () => {
-      // A full number typed or pasted after the code we put in the box ("+961 +961 70...", "+961 0096170..."):
-      // keep the number as typed.
-      const again = input.value.match(/^\+\d+\s*((?:\+|00)\d.*)$/);
-      if (again) input.value = again[1].replace(/^00/, '+');
-      const found = countryOf(input.value, country);
-      if (found && found !== country) { country = found; show(); }
-    });
+    input.addEventListener('input', () => place(NATIVE.get.call(input), false));
     const tidy = () => {
-      const done = complete(input.value, country);
-      if (done !== input.value) {
-        input.value = done;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+      const before = NATIVE.get.call(input);
+      place(before, true);
+      if (NATIVE.get.call(input) !== before) input.dispatchEvent(new Event('change', { bubbles: true }));
     };
     input.addEventListener('blur', tidy);
     input._phoneTidy = tidy;
+    input._phoneWhole = whole;
   }
+
+  // Forms sent as FormData get the whole number too.
+  document.addEventListener('formdata', (e) => {
+    e.target.querySelectorAll?.('input[type=tel]').forEach((i) => {
+      if (i._phoneWhole && i.name) e.formData.set(i.name, i._phoneWhole());
+    });
+  }, true);
 
   // Before any form's own submit code reads the boxes (capture runs first), make sure each number is complete.
   document.addEventListener('submit', (e) => {

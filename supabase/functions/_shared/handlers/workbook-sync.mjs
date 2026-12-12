@@ -3,7 +3,10 @@
 //   - each new piece sold becomes a row in the Sales tab (columns A to Z; formula columns are never touched),
 //   - each new customer becomes a row in the Customers tab (matched by name, like the workbook does),
 //   - Cash Received Now is filled in once a website order is delivered,
-//   - the rows of a cancelled order are removed.
+//   - the rows of a cancelled order are removed,
+//   - each custom order recorded on the account page gets a row on the Custom Orders tab (with its deposit, then its
+//     status and final payment), a custom SKU on the Products tab (CNK-04, CEA-02...), a Production Batches row once its
+//     supplier cost is given at delivery, and on delivery its Sales row with the Custom Order # (column AA).
 // Rows are matched by invoice number and SKU, so rows pasted by hand from the download are never added twice,
 // and anything you type in the sheet yourself is left as it is. If a copy fails, you get one email per reason.
 import { configured, emailLayout, env, escapeHtml, json, rpc, sendEmail } from '../store.mjs';
@@ -11,13 +14,14 @@ import { customerRows, salesRows } from '../workbook.mjs';
 import { deleteRows, googleToken, readRange, sheetsConfigured, tab, tabIds, writeRanges } from '../google-sheets.mjs';
 
 // Sales columns the website fills (0 = A). The others hold the workbook's formulas or your own entries.
-const SALES_BLOCKS = [[0, 4], [6, 9], [11, 12], [24, 25]];
+const SALES_BLOCKS = [[0, 4], [6, 9], [11, 12], [24, 26]];
 const NUMERIC = new Set([6, 7, 9, 12, 25]);
 const CASH = 12; // M, Cash Received Now
 const SKU = 4;   // E
 const CUSTOMER_BLOCKS = [[0, 1], [3, 4], [6, 6]]; // Name, Phone · Email, Address · How They Found Us
 
-const letter = (c) => String.fromCharCode(65 + c);
+// Column letter: 0 -> A, 25 -> Z, 26 -> AA.
+const letter = (c) => (c >= 26 ? letter(Math.floor(c / 26) - 1) : '') + String.fromCharCode(65 + (c % 26));
 const number = (v) => {
   const n = Number(String(v ?? '').replace(/[^0-9.-]/g, ''));
   return Number.isFinite(n) ? n : 0;
@@ -43,11 +47,111 @@ const blocksFor = (tabName, row, values, blocks, cell = (v) => v) => blocks.map(
   values: [values.slice(from, to + 1).map((v, i) => cell(v, from + i))],
 }));
 
+
+const CUSTOM_PREFIX = { Necklace: 'CNK', Earrings: 'CEA', Ring: 'CRG', Bracelet: 'CBR', Anklet: 'CAK' };
+const PAY_LABEL = { cash: 'Cash', whish: 'Whish', card: 'Card', bank: 'Bank Transfer' };
+const pad = (n, w) => String(n).padStart(w, '0');
+const lastUsed = (rows, head, col) => rows.reduce((last, r, i) => (i > head && String(r[col] ?? '').trim() ? i + 1 : last), head + 1);
+
+// Custom orders: Products (the custom SKU), Custom Orders (one row per order, CO number = its row), Production Batches
+// (the piece's cost, once known). Returns what was written, for the database, and the next free CO number.
+export async function syncCustomOrders(token, list, writes) {
+  const customTab = env('WORKBOOK_CUSTOM_TAB') || 'Custom Orders';
+  const productsTab = env('WORKBOOK_PRODUCTS_TAB') || 'Products';
+  const batchesTab = env('WORKBOOK_BATCHES_TAB') || 'Production Batches';
+  let custom;
+  let cHead;
+  try {
+    custom = await readRange(token, `${tab(customTab)}!A1:Q`);
+    cHead = headingRow(custom, 'Order Date', customTab);
+  } catch (err) {
+    // Only reading the next CO number: a workbook without the tab still gets its sales.
+    if (!list.length) return { done: [], next: null };
+    throw err;
+  }
+  let cLast = lastUsed(custom, cHead, 1);
+  const done = [];
+  if (list.length) {
+    const products = await readRange(token, `${tab(productsTab)}!A1:B`);
+    const pHead = headingRow(products, 'SKU', productsTab);
+    let pLast = lastUsed(products, pHead, 0);
+    const skus = new Set(products.slice(pHead + 1).map((r) => String(r[0] || '').trim().toUpperCase()).filter(Boolean));
+    const batches = await readRange(token, `${tab(batchesTab)}!A1:D`);
+    const bHead = headingRow(batches, 'Batch ID (auto)', batchesTab);
+    let bLast = lastUsed(batches, bHead, 3);
+
+    for (const c of list) {
+      const out = { id: c.id, updated_at: c.updated_at, sku: c.sku, workbook_ref: c.workbook_ref, batch_added: false };
+      const name = `Custom ${c.piece_type} (${String(c.description).slice(0, 60)})`;
+      if (!out.sku) {
+        const prefix = CUSTOM_PREFIX[c.piece_type] || 'COT';
+        let n = 1;
+        for (const k of skus) {
+          const m = new RegExp(`^${prefix}-(\\d+)$`).exec(k);
+          if (m) n = Math.max(n, Number(m[1]) + 1);
+        }
+        out.sku = `${prefix}-${pad(n, 2)}`;
+        skus.add(out.sku);
+        pLast += 1;
+        // SKU, Product Name · Collection, Metal · Description, Status, Selling Price (the other columns are formulas).
+        const row = [out.sku, name, '', 'Custom Orders', '18K Gold', '', `${name} in 18K Gold`, 'Custom one-off', Number(c.agreed_price)];
+        writes.push(...blocksFor(productsTab, pLast, row, [[0, 1], [3, 4], [6, 8]], (v) => (typeof v === 'number' ? v : safeText(v))));
+      }
+      const delivered = c.status === 'Delivered';
+      const paid2 = delivered && Number(c.final_payment) > 0;
+      const values = [
+        c.order_date, c.customer_name, `${name} - ${out.sku}`, out.sku, c.estimated_cost == null ? '' : Number(c.estimated_cost),
+        '', '', '', '', Number(c.agreed_price),
+        Number(c.deposit) > 0 ? Number(c.deposit) : '', Number(c.deposit) > 0 ? c.order_date : '',
+        paid2 ? Number(c.final_payment) : '', paid2 ? c.delivered_on : '',
+        PAY_LABEL[c.payment_method] || 'Cash', c.status, delivered ? c.delivered_on : '',
+      ];
+      const cell = (v) => (typeof v === 'number' ? v : safeText(v));
+      if (!out.workbook_ref) {
+        cLast += 1;
+        out.workbook_ref = `CO${pad(cLast - cHead - 1, 3)}`;
+        writes.push(...blocksFor(customTab, cLast, values, [[0, 4], [9, 16]], cell));
+      } else {
+        // The order's own row (CO005 is the fifth row under the headings), checked by the customer's name.
+        const row = Number(out.workbook_ref.slice(2)) + cHead + 1;
+        const there = String((custom[row - 1] || [])[1] || '').trim().toLowerCase();
+        if (there === String(c.customer_name).trim().toLowerCase()) {
+          writes.push(...blocksFor(customTab, row, values, [[12, 16]], cell));
+        } else {
+          console.warn('workbook-sync: custom order row not found', out.workbook_ref);
+        }
+      }
+      if (delivered && c.supplier_cost != null && !c.batch_added) {
+        bLast += 1;
+        // Date Received, Supplier, SKU · Qty, Gold Weight, Gold $/g, Stone Cost, Supplier Cost / Unit.
+        const row = ['', c.delivered_on, c.supplier || '', out.sku, '', 1, 0, 0, 0, Number(c.supplier_cost)];
+        writes.push(...blocksFor(batchesTab, bLast, row, [[1, 3], [5, 9]], cell));
+        out.batch_added = true;
+      }
+      done.push(out);
+    }
+  }
+  return { done, next: cLast - cHead };
+}
+
 export async function syncWorkbook(orders, token) {
   const salesTab = env('WORKBOOK_SALES_TAB') || 'Sales';
   const customersTab = env('WORKBOOK_CUSTOMERS_TAB') || 'Customers';
   const writes = [];
   const result = { added: 0, updated: 0, removed: 0, customers: 0 };
+
+  // ---- Custom orders first, so a delivered one's Sales row has its SKU and Custom Order #.
+  const customs = await rpc('workbook_custom_orders', {});
+  const { done, next } = await syncCustomOrders(token, customs, writes);
+  const byId = new Map(done.map((d) => [d.id, d]));
+  for (const o of orders) {
+    const d = o.custom_id && byId.get(o.custom_id);
+    if (!d) continue;
+    o.custom_ref = o.custom_ref || d.workbook_ref;
+    o.custom_sku = o.custom_sku || d.sku;
+    for (const i of o.items || []) i.sku = i.sku || d.sku;
+  }
+  if (done.length) result.custom = done.length;
 
   // ---- Sales
   const sales = await readRange(token, `${tab(salesTab)}!A1:Z`);
@@ -73,6 +177,8 @@ export async function syncWorkbook(orders, token) {
       remove.push(...(byInvoice.get(order.reference) || []));
       continue;
     }
+    // A custom order waits for its Custom Orders row and SKU (a run that could not write them tries again).
+    if (order.custom_id && !(order.custom_ref && order.custom_sku)) continue;
     const used = new Map();
     for (const line of salesRows([order]).slice(1)) {
       const key = `${line[0]}|${line[SKU]}`;
@@ -128,6 +234,7 @@ export async function syncWorkbook(orders, token) {
   }
 
   await writeRanges(token, writes);
+  await rpc('custom_orders_synced', { p: done, p_next_custom: next });
   if (remove.length) {
     const ids = await tabIds(token);
     await deleteRows(token, ids[salesTab], remove);

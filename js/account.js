@@ -206,8 +206,8 @@ async function renderAccount() {
     isOwner(session),
   ]);
   // The shop owner gets an admin page (sales and workbook) instead of the customer tabs.
-  const tabs = owner ? ['sale', 'vouchers', 'workbook', 'zoho'] : ['orders', 'wishlist', 'addresses', 'details'];
-  const TAB_LABELS = { sale: 'Record a Sale', vouchers: 'Gift Vouchers', zoho: 'Zoho' };
+  const tabs = owner ? ['sale', 'custom', 'vouchers', 'workbook', 'zoho'] : ['orders', 'wishlist', 'addresses', 'details'];
+  const TAB_LABELS = { sale: 'Record a Sale', custom: 'Custom Orders', vouchers: 'Gift Vouchers', zoho: 'Zoho' };
   const tab = tabs.includes(location.hash.replace('#', '')) ? location.hash.replace('#', '') : tabs[0];
   root.innerHTML = `<div class="account-head">
       <h2>${owner ? 'Siaram Admin' : `Hello, ${escapeHtml(profile ? profile.first_name : '')}`}</h2>
@@ -225,7 +225,7 @@ async function renderAccount() {
     renderSignedOut();
   });
   const panel = root.querySelector('.account-panel');
-  const views = owner ? { sale: renderSale, vouchers: renderVouchers, workbook: renderWorkbook, zoho: renderZoho }
+  const views = owner ? { sale: renderSale, custom: renderCustom, vouchers: renderVouchers, workbook: renderWorkbook, zoho: renderZoho }
     : { orders: renderOrders, wishlist: renderWishlist, addresses: renderAddresses, details: renderDetails };
   await views[tab](panel, session, profile);
 }
@@ -438,7 +438,7 @@ async function init() {
   });
   // Clicking a tab changes the address (#sale, #orders...); redraw the page for it.
   window.addEventListener('hashchange', () => {
-    if (['#orders', '#wishlist', '#addresses', '#details', '#sale', '#vouchers', '#workbook', '#zoho'].includes(location.hash)) renderAccount();
+    if (['#orders', '#wishlist', '#addresses', '#details', '#sale', '#custom', '#vouchers', '#workbook', '#zoho'].includes(location.hash)) renderAccount();
   });
   if (recovering) renderPasswordReset();
   else await renderAccount();
@@ -511,6 +511,203 @@ async function renderVouchers(panel, session) {
       row.querySelectorAll('button').forEach((b) => { b.disabled = false; });
     }
   }));
+}
+
+// ---------------------------------------------------------------- owner: custom orders
+// A custom piece sold in person, on Instagram or WhatsApp: recorded with its deposit (CO number), then marked delivered
+// with the rest of the payment, which makes it a sale (S number) with its receipt. Each step goes into the workbook
+// (Custom Orders, Products, Production Batches and Sales tabs) within 10 minutes.
+const CUSTOM_TYPES = ['Necklace', 'Earrings', 'Ring', 'Bracelet', 'Anklet'];
+const CUSTOM_PAY = [['cash', 'Cash'], ['whish', 'Whish'], ['card', 'Card'], ['bank', 'Bank transfer']];
+const CUSTOM_STATUS = ['Deposit Paid', 'In Production', 'Ready'];
+const day = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+async function ownerCall(session, method, body, query = '') {
+  const { data: { session: current } } = await client.auth.getSession();
+  const res = await fetch(`${apiUrl('record-sale')}${query}`, {
+    method,
+    headers: { authorization: `Bearer ${(current || session).access_token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Something went wrong. Please try again.');
+  return res;
+}
+
+async function downloadReceipt(session, reference) {
+  const r = await ownerCall(session, 'GET', null, `?receipt=${encodeURIComponent(reference)}`);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(await r.blob());
+  link.download = `Siaram-receipt-${reference}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+async function renderCustom(panel, session, _profile, notice = '') {
+  const opts = (list, chosen) => list.map((x) => {
+    const [v, l] = Array.isArray(x) ? x : [x, x];
+    return `<option value="${escapeHtml(v)}"${v === chosen ? ' selected' : ''}>${escapeHtml(l)}</option>`;
+  }).join('');
+  panel.innerHTML = '<p class="field-note">Loading custom orders…</p>';
+  let list;
+  try {
+    list = await (await ownerCall(session, 'GET', null, '?custom=list')).json();
+  } catch (err) {
+    panel.innerHTML = `<p class="form-msg form-error" role="alert">${escapeHtml(err.message)}</p>`;
+    return;
+  }
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
+  const open = list.filter((c) => !['Delivered', 'Cancelled'].includes(c.status));
+  const closed = list.filter((c) => ['Delivered', 'Cancelled'].includes(c.status));
+  const card = (c) => `<div class="order-card custom-row" data-ref="${escapeHtml(c.reference)}">
+      <div><strong>${escapeHtml(c.reference)}</strong> &middot; ${escapeHtml(c.customer_name)}
+        <span class="field-note">${escapeHtml(day(c.order_date))}</span><br>
+        Custom ${escapeHtml(c.piece_type.toLowerCase())}: ${escapeHtml(c.description)}<br>
+        Agreed ${money(c.agreed_price)} &middot; deposit ${money(c.deposit)}
+        ${c.status === 'Delivered' ? `&middot; delivered ${escapeHtml(day(c.delivered_on))} as sale <strong>${escapeHtml(c.order_reference || '')}</strong>`
+          : c.status === 'Cancelled' ? '' : `&middot; <strong>still to pay ${money(c.still_to_pay)}</strong>`}</div>
+      <div class="voucher-actions">
+        ${open.includes(c) ? `<label class="field custom-status"><span class="sr-only">Status</span>
+            <select name="status">${opts(CUSTOM_STATUS, c.status)}</select></label>
+          <button type="button" class="btn btn-primary custom-deliver">Mark delivered</button>
+          <button type="button" class="link-btn custom-cancel">Cancel order</button>`
+          : `<span class="order-status">${escapeHtml(c.status)}</span>
+             ${c.order_reference ? '<button type="button" class="link-btn custom-receipt">Download receipt</button>' : ''}`}
+      </div>
+    </div>`;
+
+  panel.innerHTML = `<div class="auth-card custom-admin">
+      <h3>Custom Orders</h3>
+      <p class="field-note">Record a custom piece when the customer pays the deposit. When you hand it over, press
+        <strong>Mark delivered</strong> with the rest of the payment: it becomes a sale with its receipt. If you enter the
+        customer's email, they get a deposit receipt now, and their receipt and care and warranty card on delivery. Everything
+        goes into your workbook within 10 minutes: the Custom Orders tab, a custom code on Products (like CNK-04), the
+        batch with its supplier cost, and the Sales row.</p>
+      <p class="form-msg form-error${notice ? ' form-ok' : ''}" role="${notice ? 'status' : 'alert'}">${notice}</p>
+      <h4 class="sale-sub">In progress</h4>
+      ${open.length ? open.map(card).join('') : '<p class="field-note">No custom orders in progress.</p>'}
+      ${closed.length ? `<h4 class="sale-sub">Delivered or cancelled (last 60 days)</h4>${closed.map(card).join('')}` : ''}
+    </div>
+    <form class="auth-card custom-form" novalidate>
+      <h3>New Custom Order</h3>
+      <div class="form-grid">
+        ${field('order_date', 'Date of the order (deposit)', `type="date" value="${today}" max="${today}"`)}
+        <label class="field"><span>Where was it ordered?</span><select name="channel">
+          ${opts([['In person', 'In person'], ['Instagram', 'Instagram'], ['WhatsApp', 'WhatsApp'], ['Event', 'Event or pop-up'], ['Other', 'Other']], 'In person')}</select></label>
+        ${field('customer_name', "Customer's name", 'required maxlength="200"')}
+        ${field('phone', 'Phone or WhatsApp (optional)', 'type="tel" maxlength="40"')}
+        ${field('email', 'Email (optional, for the receipts)', 'type="email" maxlength="200"')}
+        ${field('address', 'Address (optional)', 'maxlength="300" autocomplete="off"')}
+        <label class="field"><span>Type of piece</span><select name="piece_type">${opts(CUSTOM_TYPES, 'Necklace')}</select></label>
+        <label class="field"><span>Gold</span><select name="metal">${opts(METALS, 'yellow')}</select></label>
+      </div>
+      <label class="field"><span>The piece (shown on the receipts)</span><input name="description" maxlength="300" required
+        placeholder="e.g. Heart pendant with the initial H, emerald" /></label>
+      <div class="form-grid">
+        ${field('agreed_price', 'Agreed price ($)', 'type="number" min="0" step="0.01" required')}
+        ${field('deposit', 'Deposit paid now ($)', 'type="number" min="0" step="0.01" value="0"')}
+        <label class="field"><span>How was the deposit paid?</span><select name="payment_method">${opts(CUSTOM_PAY, 'cash')}</select></label>
+        ${field('estimated_cost', 'Estimated supplier cost ($, optional, for your workbook only)', 'type="number" min="0" step="0.01"')}
+      </div>
+      <label class="field"><span>Notes (optional, for you)</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+      <p class="form-msg form-error" role="alert"></p>
+      <button type="submit" class="btn btn-primary">Record Custom Order</button>
+    </form>`;
+
+  const topMsg = panel.querySelector('.custom-admin > .form-msg');
+  const fail = (err, buttons) => {
+    topMsg.className = 'form-msg form-error';
+    topMsg.textContent = err.message;
+    buttons.forEach((b) => { b.disabled = false; });
+  };
+
+  panel.querySelectorAll('.custom-row').forEach((row) => {
+    const c = list.find((x) => x.reference === row.dataset.ref);
+    const buttons = [...row.querySelectorAll('button, select')];
+    row.querySelector('[name=status]')?.addEventListener('change', async (e) => {
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        await ownerCall(session, 'POST', { action: 'custom_status', reference: c.reference, status: e.target.value });
+        await renderCustom(panel, session, null, `${c.reference} is now marked ${escapeHtml(e.target.value)}.`);
+      } catch (err) { fail(err, buttons); }
+    });
+    row.querySelector('.custom-cancel')?.addEventListener('click', async () => {
+      if (!window.confirm(`Cancel ${c.reference} for ${c.customer_name}? Any refund of the deposit (${money(c.deposit)}) is up to you: record it on the Payments tab of your workbook.`)) return;
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        await ownerCall(session, 'POST', { action: 'custom_status', reference: c.reference, status: 'Cancelled' });
+        await renderCustom(panel, session, null, `${c.reference} is cancelled.`);
+      } catch (err) { fail(err, buttons); }
+    });
+    row.querySelector('.custom-receipt')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { await downloadReceipt(session, c.order_reference); e.target.disabled = false; } catch (err) { fail(err, [e.target]); }
+    });
+    row.querySelector('.custom-deliver')?.addEventListener('click', () => {
+      if (row.querySelector('.deliver-form')) return;
+      row.insertAdjacentHTML('beforeend', `<form class="deliver-form" novalidate>
+          <div class="form-grid">
+            ${field('delivered_on', 'Date delivered', `type="date" value="${today}" min="${c.order_date}" max="${today}"`)}
+            ${field('final_payment', `Rest paid now ($, ${money(c.still_to_pay)} to pay)`, `type="number" min="0" step="0.01" value="${Number(c.still_to_pay)}"`)}
+            <label class="field"><span>How was it paid?</span><select name="final_payment_method">${opts(CUSTOM_PAY, c.payment_method)}</select></label>
+            ${field('supplier', 'Supplier (optional)', 'maxlength="80" placeholder="e.g. Raffos"')}
+            ${field('supplier_cost', 'Supplier cost of the piece ($, optional: adds its batch to your workbook)', 'type="number" min="0" step="0.01"')}
+          </div>
+          <p class="form-msg form-error" role="alert"></p>
+          <button type="submit" class="btn btn-primary">Confirm Delivery</button>
+          <button type="button" class="link-btn deliver-close">Not now</button>
+        </form>`);
+      const form = row.querySelector('.deliver-form');
+      form.querySelector('.deliver-close').addEventListener('click', () => form.remove());
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = form.elements;
+        const send = form.querySelector('[type=submit]');
+        send.disabled = true;
+        formMessage(form, '');
+        try {
+          const res = await ownerCall(session, 'POST', { action: 'deliver', reference: c.reference, delivered_on: f.delivered_on.value,
+            final_payment: f.final_payment.value, final_payment_method: f.final_payment_method.value,
+            supplier: f.supplier.value, supplier_cost: f.supplier_cost.value });
+          const body = await res.json();
+          await renderCustom(panel, session, null, `${c.reference} is delivered: sale <strong>${escapeHtml(body.reference)}</strong>,
+            ${money(body.total)}. ${body.receipt_emailed ? `The receipt and the care and warranty card were emailed to ${escapeHtml(body.receipt_emailed)}.`
+              : 'No email was sent: use Download receipt below to send it on WhatsApp.'}`);
+        } catch (err) {
+          formMessage(form, err.message);
+          send.disabled = false;
+        }
+      });
+    });
+  });
+
+  const form = panel.querySelector('.custom-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    formMessage(form, '');
+    const f = form.elements;
+    if (!f.customer_name.value.trim()) return formMessage(form, "Please enter the customer's name.");
+    if (!f.description.value.trim()) return formMessage(form, 'Please describe the piece.');
+    if (!(Number(f.agreed_price.value) > 0)) return formMessage(form, 'Please enter the agreed price.');
+    const send = form.querySelector('[type=submit]');
+    send.disabled = true;
+    try {
+      const res = await ownerCall(session, 'POST', {
+        action: 'custom', order_date: f.order_date.value, channel: f.channel.value, customer_name: f.customer_name.value,
+        phone: f.phone.value, email: f.email.value, address: f.address.value, piece_type: f.piece_type.value,
+        metal: f.metal.value, description: f.description.value, agreed_price: f.agreed_price.value, deposit: f.deposit.value,
+        payment_method: f.payment_method.value, estimated_cost: f.estimated_cost.value, notes: f.notes.value,
+      });
+      const c = await res.json();
+      await renderCustom(panel, session, null, `Custom order <strong>${escapeHtml(c.reference)}</strong> recorded for
+        ${escapeHtml(c.customer_name)}: ${money(c.still_to_pay)} still to pay on delivery.
+        ${c.receipt_emailed ? `A deposit receipt was emailed to ${escapeHtml(c.receipt_emailed)}.` : 'No email was sent.'}`);
+      panel.querySelector('.custom-admin').scrollIntoView({ block: 'start' });
+    } catch (err) {
+      formMessage(form, err.message);
+      send.disabled = false;
+    }
+  });
 }
 
 // ---------------------------------------------------------------- owner: Zoho
@@ -717,6 +914,7 @@ async function renderSale(panel, session) {
       <p class="field-note">For sales made in person, on Instagram, on WhatsApp or at an event. The sale gets the next order
         number, pieces taken from stock come off your stock, and it goes into your workbook. If you enter the customer's
         email, they are emailed the receipt and the care and warranty card straight away; you can also download the receipt to send on WhatsApp.</p>
+      <p class="field-note">Taking a deposit for a custom piece? Use the <a href="#custom">Custom Orders</a> tab.</p>
       <div class="form-grid">
         ${field('sale_date', 'Date of the sale', `type="date" value="${today}" max="${today}"`)}
         <label class="field"><span>Where was it sold?</span><select name="channel">
