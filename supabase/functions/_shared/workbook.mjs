@@ -28,6 +28,9 @@ function csv(rows) {
 // (10% -> 0.1), so its Final Total, profit and cash formulas use the discounted price; the Agreed Unit Price
 // stays the full price. Voucher credit is spread over the discounted pieces in order. Money counts as received once
 // the order is delivered; until then Cash Received Now is 0 and the workbook shows the balance due.
+// The workbook writes sales channels in title case ("In Person").
+const channelName = (c) => (c === 'In person' ? 'In Person' : c || 'Website');
+
 export function salesRows(orders) {
   const rows = [SALES_HEAD];
   for (const o of orders) {
@@ -47,7 +50,7 @@ export function salesRows(orders) {
       // reaches through the Custom Order # (column AA), so Cash Received Now stays empty.
       const custom = Boolean(o.custom_id);
       rows.push([
-        o.reference, o.sale_date, o.customer_name, o.channel || 'Website', i.sku || '', '', i.quantity,
+        o.reference, o.sale_date, o.customer_name, channelName(o.channel), i.sku || '', '', i.quantity,
         amount(cents(i.unit_price)), 'Percentage', pct ? Number((pct / 100).toFixed(4)) : 0, '', method,
         custom ? '' : delivered ? amount(cash) : '0.00',
         '', '', '', '', '', '', '', '', '', '', '',
@@ -65,7 +68,7 @@ export function customerRows(orders) {
   const latest = new Map();
   for (const o of orders) latest.set(o.customer_name.trim().toLowerCase(), o);
   const rows = [CUSTOMER_HEAD];
-  for (const o of latest.values()) rows.push([o.customer_name, o.phone, '', o.email, o.address || '', '', o.channel || 'Website']);
+  for (const o of latest.values()) rows.push([o.customer_name, o.phone, '', o.email, o.address || '', '', channelName(o.channel)]);
   return rows;
 }
 
