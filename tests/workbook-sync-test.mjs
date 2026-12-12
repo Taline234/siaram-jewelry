@@ -41,7 +41,7 @@ function cellsOf(range) {
 beforeEach(() => {
   sheet = {
     Sales: [['Siaram finance'], SALES_HEAD,
-      ['S016', '2026-10-29', 'Maya', 'In person', 'RG-02', '=batch()', '1', '', '', '', '', 'Cash', '$90.00']],
+      ['S016', '2026-10-29', 'Maya', 'In Person', 'RG-02', '=batch()', '1', '', '', '', '', 'Cash', '$90.00']],
     Customers: [['Name', 'Phone'], ['Maya', '+961 3']],
     'Custom Orders': [['Custom Orders'], ['Quotes and made-to-order pieces'], ['1) Add the design'],
       ['Order Date', 'Customer', 'Product / Description', 'SKU (custom design)'],
