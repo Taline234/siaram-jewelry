@@ -1223,6 +1223,224 @@ begin
   return public.order_summary(v_order_id);
 end $$;
 
+-- ---------------------------------------------------------------- custom orders recorded by the owner
+-- A custom piece sold in person, on Instagram or WhatsApp: recorded with its deposit (CO number, like the Custom Orders
+-- tab of the finance workbook), then marked delivered with the rest of the payment, which makes it a sale (S number) with
+-- its receipt. workbook-sync copies each one to the Custom Orders tab, gives it a custom SKU on the Products tab (CNK-04,
+-- CEA-02...), adds its Production Batches row once the supplier cost is known, and adds the Sales row on delivery.
+alter table public.store_settings add column if not exists next_custom_order_number int not null default 1;
+-- The workbook had CO001 to CO004 on 12 December 2026; workbook-sync keeps this in step with the tab after that.
+update public.store_settings set next_custom_order_number = greatest(next_custom_order_number, 5) where id = 1;
+
+create table if not exists public.custom_orders (
+  id                    uuid primary key default gen_random_uuid(),
+  reference             text not null unique,
+  order_date            date not null,
+  channel               text not null,
+  customer_name         text not null,
+  phone                 text not null default '',
+  email                 text not null default '',
+  address               text,
+  piece_type            text not null check (piece_type in ('Necklace', 'Earrings', 'Ring', 'Bracelet', 'Anklet')),
+  description           text not null,
+  metal                 text not null default 'yellow' check (metal in ('yellow', 'rose', 'white')),
+  agreed_price          numeric(10,2) not null check (agreed_price > 0),
+  deposit               numeric(10,2) not null default 0 check (deposit >= 0),
+  payment_method        text not null,
+  estimated_cost        numeric(10,2) check (estimated_cost >= 0),
+  notes                 text,
+  status                text not null default 'In Production'
+                        check (status in ('Deposit Paid', 'In Production', 'Ready', 'Delivered', 'Cancelled')),
+  final_payment         numeric(10,2),
+  final_payment_method  text,
+  delivered_on          date,
+  supplier              text,
+  supplier_cost         numeric(10,2) check (supplier_cost >= 0),
+  order_id              uuid references public.orders (id) on delete set null,
+  sku                   text,
+  workbook_ref          text,
+  batch_added           boolean not null default false,
+  workbook_dirty        boolean not null default true,
+  updated_at            timestamptz not null default now(),
+  created_at            timestamptz not null default now()
+);
+alter table public.custom_orders enable row level security;
+revoke all on public.custom_orders from anon, authenticated;
+
+create or replace function public.custom_order_json(c public.custom_orders) returns jsonb
+language sql stable set search_path = public as $$
+  select to_jsonb(c) - 'workbook_dirty' - 'batch_added'
+         || jsonb_build_object('order_reference', (select o.reference from public.orders o where o.id = c.order_id),
+                               'still_to_pay', case when c.status in ('Delivered', 'Cancelled') then 0
+                                                    else c.agreed_price - c.deposit end);
+$$;
+
+create or replace function public.record_custom_order(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_date    date := coalesce(nullif(p->>'order_date', '')::date, (now() at time zone 'Asia/Beirut')::date);
+  v_price   numeric(10,2) := nullif(p->>'agreed_price', '')::numeric;
+  v_deposit numeric(10,2) := coalesce(nullif(p->>'deposit', '')::numeric, 0);
+  v_cost    numeric(10,2) := nullif(p->>'estimated_cost', '')::numeric;
+  v_ref     text;
+  v_row     public.custom_orders;
+begin
+  if coalesce(trim(p->>'customer_name'), '') = '' then
+    raise exception 'Please enter the customer''s name.' using errcode = 'P0001';
+  end if;
+  if coalesce(p->>'channel', '') not in ('In person', 'Instagram', 'WhatsApp', 'Event', 'Other') then
+    raise exception 'Please choose where the order was made.' using errcode = 'P0001';
+  end if;
+  if coalesce(p->>'piece_type', '') not in ('Necklace', 'Earrings', 'Ring', 'Bracelet', 'Anklet') then
+    raise exception 'Please choose the type of piece.' using errcode = 'P0001';
+  end if;
+  if coalesce(trim(p->>'description'), '') = '' then
+    raise exception 'Please describe the piece.' using errcode = 'P0001';
+  end if;
+  if coalesce(p->>'metal', 'yellow') not in ('yellow', 'rose', 'white') then
+    raise exception 'Please choose yellow, rose or white gold.' using errcode = 'P0001';
+  end if;
+  if v_price is null or v_price <= 0 then
+    raise exception 'Please enter the agreed price.' using errcode = 'P0001';
+  end if;
+  if v_deposit < 0 or v_deposit > v_price then
+    raise exception 'The deposit must be between $0 and the agreed price.' using errcode = 'P0001';
+  end if;
+  if v_cost is not null and v_cost < 0 then
+    raise exception 'Please check the estimated supplier cost.' using errcode = 'P0001';
+  end if;
+  if coalesce(p->>'payment_method', '') not in ('cash', 'whish', 'card', 'bank') then
+    raise exception 'Please choose how the deposit was paid.' using errcode = 'P0001';
+  end if;
+  if v_date > (now() at time zone 'Asia/Beirut')::date then
+    raise exception 'The order date cannot be in the future.' using errcode = 'P0001';
+  end if;
+
+  update public.store_settings set next_custom_order_number = next_custom_order_number + 1 where id = 1
+  returning 'CO' || lpad((next_custom_order_number - 1)::text, 3, '0') into v_ref;
+  insert into public.custom_orders (reference, order_date, channel, customer_name, phone, email, address, piece_type,
+                                    description, metal, agreed_price, deposit, payment_method, estimated_cost, notes, status)
+  values (v_ref, v_date, p->>'channel', trim(p->>'customer_name'), trim(coalesce(p->>'phone', '')),
+          lower(trim(coalesce(p->>'email', ''))), nullif(left(trim(coalesce(p->>'address', '')), 300), ''), p->>'piece_type',
+          left(trim(p->>'description'), 300), coalesce(nullif(p->>'metal', ''), 'yellow'), v_price, v_deposit,
+          p->>'payment_method', v_cost, nullif(left(trim(coalesce(p->>'notes', '')), 1000), ''),
+          case when v_deposit > 0 then 'In Production' else 'Deposit Paid' end)
+  returning * into v_row;
+  return public.custom_order_json(v_row);
+end $$;
+
+-- In Production, Ready or Cancelled (a delivered or cancelled order stays as it is).
+create or replace function public.set_custom_order_status(p_reference text, p_status text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_row public.custom_orders;
+begin
+  if p_status not in ('Deposit Paid', 'In Production', 'Ready', 'Cancelled') then
+    raise exception 'Please choose a status.' using errcode = 'P0001';
+  end if;
+  update public.custom_orders set status = p_status, workbook_dirty = true, updated_at = now()
+   where reference = upper(p_reference) and status not in ('Delivered', 'Cancelled')
+  returning * into v_row;
+  if not found then
+    raise exception 'Custom order % is already delivered or cancelled, or does not exist.', upper(p_reference) using errcode = 'P0001';
+  end if;
+  return public.custom_order_json(v_row);
+end $$;
+
+-- Delivery: the rest is paid and the piece becomes a sale (S number) with its receipt.
+create or replace function public.deliver_custom_order(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_row     public.custom_orders;
+  v_date    date := coalesce(nullif(p->>'delivered_on', '')::date, (now() at time zone 'Asia/Beirut')::date);
+  v_paid    numeric(10,2) := coalesce(nullif(p->>'final_payment', '')::numeric, 0);
+  v_method  text := nullif(p->>'final_payment_method', '');
+  v_cost    numeric(10,2) := nullif(p->>'supplier_cost', '')::numeric;
+  v_ref     text;
+  v_order   uuid;
+  v_label   text;
+begin
+  select * into v_row from public.custom_orders where reference = upper(p->>'reference') for update;
+  if not found then
+    raise exception 'No custom order %.', upper(p->>'reference') using errcode = 'P0001';
+  end if;
+  if v_row.status in ('Delivered', 'Cancelled') then
+    raise exception 'Custom order % is already %.', v_row.reference, lower(v_row.status) using errcode = 'P0001';
+  end if;
+  if v_date > (now() at time zone 'Asia/Beirut')::date or v_date < v_row.order_date then
+    raise exception 'Please check the delivery date.' using errcode = 'P0001';
+  end if;
+  if v_paid <> v_row.agreed_price - v_row.deposit then
+    raise exception 'The rest to pay is $%: the agreed price $% less the deposit $%.',
+      v_row.agreed_price - v_row.deposit, v_row.agreed_price, v_row.deposit using errcode = 'P0001';
+  end if;
+  if v_paid > 0 and coalesce(v_method, '') not in ('cash', 'whish', 'card', 'bank') then
+    raise exception 'Please choose how the rest was paid.' using errcode = 'P0001';
+  end if;
+  if v_cost is not null and v_cost < 0 then
+    raise exception 'Please check the supplier cost.' using errcode = 'P0001';
+  end if;
+
+  v_label := 'Custom ' || lower(v_row.piece_type) || ': ' || v_row.description;
+  update public.store_settings set next_order_number = next_order_number + 1 where id = 1
+  returning 'S' || lpad((next_order_number - 1)::text, 3, '0') into v_ref;
+  insert into public.orders (reference, customer_name, email, phone, street, fulfilment, notes, subtotal, total, age_confirmed,
+                             payment_method, status, channel, created_at)
+  values (v_ref, v_row.customer_name, v_row.email, v_row.phone, v_row.address, 'collection', v_row.notes,
+          v_row.agreed_price, v_row.agreed_price, true, case when v_paid > 0 then v_method else v_row.payment_method end,
+          'delivered', v_row.channel, (v_date + time '12:00') at time zone 'Asia/Beirut')
+  returning id into v_order;
+  insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, made_to_order)
+  values (v_order, 'custom-' || lower(v_row.reference), v_row.sku, left(v_label, 300), v_row.agreed_price, 1, v_row.metal, '', false);
+
+  update public.custom_orders
+     set status = 'Delivered', delivered_on = v_date, final_payment = v_paid, final_payment_method = case when v_paid > 0 then v_method end,
+         supplier = nullif(left(trim(coalesce(p->>'supplier', '')), 80), ''), supplier_cost = v_cost, order_id = v_order,
+         workbook_dirty = true, updated_at = now()
+   where id = v_row.id;
+  return public.order_summary(v_order) || jsonb_build_object('custom_reference', v_row.reference, 'channel', v_row.channel,
+                                                             'sale_date', v_date);
+end $$;
+
+-- The owner's list: open custom orders first, then those delivered or cancelled in the last 60 days.
+create or replace function public.owner_custom_orders() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(public.custom_order_json(c)
+                            order by (c.status in ('Delivered', 'Cancelled')), c.order_date desc, c.reference desc), '[]'::jsonb)
+    from public.custom_orders c
+   where c.status not in ('Delivered', 'Cancelled') or c.updated_at > now() - interval '60 days';
+$$;
+
+-- For workbook-sync: the custom orders the workbook does not have yet, or that changed since.
+create or replace function public.workbook_custom_orders() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(to_jsonb(c) order by c.reference), '[]'::jsonb)
+    from public.custom_orders c where c.workbook_dirty or c.workbook_ref is null or c.sku is null;
+$$;
+
+-- What workbook-sync wrote: the custom SKU, the Custom Orders row (CO number) and whether the batch row was added.
+-- The "changed" flag is cleared only when nothing changed since the sync read the order. The next CO number follows
+-- the workbook, so orders added by hand on the Custom Orders tab are not numbered twice.
+create or replace function public.custom_orders_synced(p jsonb, p_next_custom int) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_x jsonb;
+begin
+  for v_x in select * from jsonb_array_elements(coalesce(p, '[]'::jsonb)) loop
+    update public.custom_orders
+       set sku = coalesce(sku, nullif(v_x->>'sku', '')),
+           workbook_ref = coalesce(workbook_ref, nullif(v_x->>'workbook_ref', '')),
+           batch_added = batch_added or coalesce((v_x->>'batch_added')::boolean, false),
+           workbook_dirty = case when updated_at = (v_x->>'updated_at')::timestamptz then false else workbook_dirty end
+     where id = (v_x->>'id')::uuid;
+    -- A delivered order recorded before its SKU was known gets it on its receipt line too.
+    update public.order_items i set sku = c.sku
+      from public.custom_orders c
+     where c.id = (v_x->>'id')::uuid and i.order_id = c.order_id and i.sku is null;
+  end loop;
+  if p_next_custom is not null then
+    update public.store_settings set next_custom_order_number = greatest(next_custom_order_number, p_next_custom) where id = 1;
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------- custom-piece requests
 -- From the form on the Custom page. Sketches and photos are attached to the email the shop receives;
 -- only their file names are kept here. Status is for the owner: new, quoted, approved, in production, done, declined.
@@ -1671,6 +1889,12 @@ revoke execute on function public.set_voucher_request_status(text, text) from pu
 grant execute on function public.owner_voucher_requests(), public.set_voucher_request_status(text, text) to service_role;
 revoke execute on function public.record_sale(jsonb) from public, anon, authenticated;
 grant execute on function public.record_sale(jsonb) to service_role;
+revoke execute on function public.custom_order_json(public.custom_orders), public.record_custom_order(jsonb),
+  public.set_custom_order_status(text, text), public.deliver_custom_order(jsonb), public.owner_custom_orders(),
+  public.workbook_custom_orders(), public.custom_orders_synced(jsonb, int) from public, anon, authenticated;
+grant execute on function public.record_custom_order(jsonb), public.set_custom_order_status(text, text),
+  public.deliver_custom_order(jsonb), public.owner_custom_orders(), public.workbook_custom_orders(),
+  public.custom_orders_synced(jsonb, int) to service_role;
 revoke execute on function public.claim_voucher_email(uuid, boolean) from public, anon, authenticated;
 revoke execute on function public.vouchers_due() from public, anon, authenticated;
 grant execute on function public.claim_voucher_email(uuid, boolean), public.vouchers_due() to service_role;
@@ -1688,11 +1912,13 @@ language sql stable security definer set search_path = public as $$
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
                      nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
            o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
-           (select json_agg(json_build_object('sku', i.sku, 'unit_price', i.unit_price, 'quantity', i.quantity,
+           c.id as custom_id, c.workbook_ref as custom_ref, c.sku as custom_sku,
+           (select json_agg(json_build_object('sku', coalesce(i.sku, c.sku), 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)
                             order by i.product_slug, i.metal, i.size)
               from public.order_items i where i.order_id = o.id) as items
       from public.orders o
+      left join public.custom_orders c on c.order_id = o.id
      where o.status <> 'cancelled'
        and (p_from is null or (o.created_at at time zone 'Asia/Beirut')::date >= p_from)
        and (p_to is null or (o.created_at at time zone 'Asia/Beirut')::date <= p_to)
@@ -2006,11 +2232,13 @@ language sql stable security definer set search_path = public as $$
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
                      nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
            o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
-           (select json_agg(json_build_object('sku', i.sku, 'unit_price', i.unit_price, 'quantity', i.quantity,
+           c.id as custom_id, c.workbook_ref as custom_ref, c.sku as custom_sku,
+           (select json_agg(json_build_object('sku', coalesce(i.sku, c.sku), 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)
                             order by i.product_slug, i.metal, i.size)
               from public.order_items i where i.order_id = o.id) as items
       from public.orders o cross join public.store_settings s
+      left join public.custom_orders c on c.order_id = o.id
      where s.id = 1
        and o.reference is not null
        and (s.workbook_sync_from is null or (o.created_at at time zone 'Asia/Beirut')::date >= s.workbook_sync_from)

@@ -6,7 +6,7 @@ const SALES_HEAD = ['Invoice #', 'Sale Date', 'Customer', 'Sales Channel', 'SKU'
   'Agreed Unit Price', 'Discount Type', 'Discount Value', 'Final Total', 'Payment Method', 'Cash Received Now',
   'Balance Due', 'Supplier Cost of Piece', 'Gross Profit', 'Line #', 'Warranty Until', 'Receipt Key (auto)',
   'Labour + Petrol Allowance', 'Profit after Labour & Petrol', 'Margin', 'Entry Check', 'Batch Override (optional)',
-  'Gift Voucher Code', 'Paid by Voucher ($)'];
+  'Gift Voucher Code', 'Paid by Voucher ($)', 'Custom Order #'];
 const CUSTOMER_HEAD = ['Name', 'Phone', 'Instagram', 'Email', 'Address', 'Birthday', 'How They Found Us'];
 
 import { xlsx } from './xlsx.mjs';
@@ -43,11 +43,15 @@ export function salesRows(orders) {
       const website = (o.channel || 'Website') === 'Website';
       const method = cash === 0 && byVoucher > 0 ? 'Gift Voucher'
         : website && i.made_to_order ? 'Whish' : PAY[o.payment_method] || 'Cash';
+      // A delivered custom order: its deposit and final payment are on the Custom Orders tab, which the Sales row
+      // reaches through the Custom Order # (column AA), so Cash Received Now stays empty.
+      const custom = Boolean(o.custom_id);
       rows.push([
         o.reference, o.sale_date, o.customer_name, o.channel || 'Website', i.sku || '', '', i.quantity,
-        amount(cents(i.unit_price)), 'Percentage', pct ? Number((pct / 100).toFixed(4)) : 0, '', method, delivered ? amount(cash) : '0.00',
+        amount(cents(i.unit_price)), 'Percentage', pct ? Number((pct / 100).toFixed(4)) : 0, '', method,
+        custom ? '' : delivered ? amount(cash) : '0.00',
         '', '', '', '', '', '', '', '', '', '', '',
-        byVoucher > 0 ? o.voucher_code : '', byVoucher > 0 ? amount(byVoucher) : '',
+        byVoucher > 0 ? o.voucher_code : '', byVoucher > 0 ? amount(byVoucher) : '', custom ? o.custom_ref || '' : '',
       ]);
     }
   }

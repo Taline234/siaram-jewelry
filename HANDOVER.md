@@ -53,6 +53,12 @@ on it and say "read HANDOVER.md first".
 - The owner's workbook lives in Google Sheets and is filled in by `workbook-sync` every 10 minutes
   (`supabase/functions/_shared/handlers/workbook-sync.mjs`; set-up in `STORE-SETUP.md`, "Finance workbook in Google Sheets").
   Tests: `node --test tests/workbook-sync-test.mjs`.
+- Custom orders (Account > Custom Orders, owner only; table `custom_orders`): recorded with the deposit, then
+  "Mark delivered" with the rest of the payment turns it into an S-numbered sale (status delivered) with the receipt and
+  care card. The website numbers them `CO###` from `store_settings.next_custom_order_number`, but the workbook's own
+  Custom Orders row number wins: the sync writes the row, then stores its `CO###`, the next custom SKU from Products
+  (CNK/CEA/CRG/CBR/CAK-##) and, when a supplier cost was entered on delivery, a Production Batches row. The Sales row
+  gets the `CO###` in column AA so its Total Paid adds the deposit, and its cash column is left blank.
 
 ## Zoho
 - `zoho-sync` (every 10 minutes) copies items, stock, invoices, payments and voids into Zoho Inventory/Books (EU);

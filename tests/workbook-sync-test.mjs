@@ -20,7 +20,7 @@ let unavailable = 0; // how many Google Sheets answers are '503 unavailable' bef
 const { default: workbookSync } = await import('../supabase/functions/_shared/handlers/workbook-sync.mjs');
 
 const SALES_HEAD = ['Invoice #', 'Sale Date', 'Customer', 'Sales Channel', 'SKU', 'Batch (auto)', 'Qty'];
-const col = (letter) => letter.charCodeAt(0) - 65;
+const col = (letter) => [...letter].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
 // The fake workbook: tabs of rows (arrays of strings), like Google returns them.
 let sheet;
@@ -30,9 +30,11 @@ let emails;
 let lastError;
 let running;
 let pastCustomers; // what the sync sent to set_past_customers
+let customs;       // custom orders the database hands the sync
+let customSynced;  // what the sync reported back for them
 
 function cellsOf(range) {
-  const m = /^'(.+)'!([A-Z])(\d+)(?::([A-Z])(\d*))?$/.exec(decodeURIComponent(range));
+  const m = /^'(.+)'!([A-Z]+)(\d+)(?::([A-Z]+)(\d*))?$/.exec(decodeURIComponent(range));
   return { tab: m[1].replace(/''/g, "'"), from: col(m[2]), row: Number(m[3]), to: m[4] ? col(m[4]) : col(m[2]) };
 }
 
@@ -41,7 +43,15 @@ beforeEach(() => {
     Sales: [['Siaram finance'], SALES_HEAD,
       ['S016', '2026-10-29', 'Maya', 'In person', 'RG-02', '=batch()', '1', '', '', '', '', 'Cash', '$90.00']],
     Customers: [['Name', 'Phone'], ['Maya', '+961 3']],
+    'Custom Orders': [['Custom Orders'], ['Quotes and made-to-order pieces'], ['1) Add the design'],
+      ['Order Date', 'Customer', 'Product / Description', 'SKU (custom design)'],
+      ['2026-01-24', 'Ayoub', 'Custom Necklace (Efua) - CNK-01', 'CNK-01']],
+    Products: [['Products'], ['SKU', 'Product Name'], ['NK-01', 'Fortune Necklace'], ['CNK-01', 'Custom Necklace (Efua)']],
+    'Production Batches': [['Production Batches'], ['Batch ID (auto)', 'Date Received', 'Supplier', 'SKU'],
+      ['NK-01-B1', '2025-09-24', 'Raffos', 'NK-01'], ['', '', '', '']],
   };
+  customs = [];
+  customSynced = null;
   db = [];
   calls = [];
   emails = [];
@@ -65,6 +75,8 @@ beforeEach(() => {
       if (name === 'workbook_orders') return reply(200, db);
       if (name === 'claim_workbook_sync') { const ok = !running; running = true; return reply(200, ok); }
       if (name === 'set_past_customers') { pastCustomers = body.p; return reply(200, body.p.length); }
+      if (name === 'workbook_custom_orders') return reply(200, customs);
+      if (name === 'custom_orders_synced') { customSynced = body; return reply(200, null); }
       if (name === 'finish_workbook_sync') { const prev = lastError; lastError = body.p_error || null; running = false; return reply(200, prev); }
     }
     if (u.hostname === 'sheets.googleapis.com' && unavailable > 0) {
@@ -76,7 +88,7 @@ beforeEach(() => {
       const path = decodeURIComponent(u.pathname.replace('/v4/spreadsheets/sheet123', ''));
       if (path === '' ) return reply(200, { sheets: Object.keys(sheet).map((title, i) => ({ properties: { title, sheetId: i + 10 } })) });
       if (path.startsWith('/values/')) {
-        const { tab, from, to } = cellsOf(path.slice(8).replace(/:([A-Z])$/, ':$1'));
+        const { tab, from, to } = cellsOf(path.slice(8).replace(/:([A-Z]+)$/, ':$1'));
         const rows = (sheet[tab] || []).map((r) => r.slice(from, to + 1));
         return reply(200, { values: rows });
       }
@@ -212,4 +224,43 @@ test('the names, phones and emails on the Customers tab are sent to the database
   const res = await workbookSync(new Request('https://x/functions/v1/workbook-sync', { method: 'POST', headers: { 'x-cron-secret': 'right' } }));
   assert.equal(res.status, 200);
   assert.deepEqual(pastCustomers, [{ name: 'Maya', phone: '+961 3 123 456', email: '' }, { name: 'Lea', phone: '', email: 'lea@example.com' }]);
+});
+
+test('a custom order gets a custom SKU, a Custom Orders row, and on delivery its batch and Sales row', async () => {
+  const base = { id: 'c1', reference: 'CO002', order_date: '2026-12-01', channel: 'In person', customer_name: 'Hiba Saad',
+    piece_type: 'Necklace', description: 'Initial H pendant', metal: 'yellow', agreed_price: 800, deposit: 400,
+    payment_method: 'cash', estimated_cost: 350, status: 'In Production', updated_at: '2026-12-01T10:00:00Z',
+    sku: null, workbook_ref: null, batch_added: false };
+  customs = [base];
+  let out = await (await run()).json();
+  assert.equal(out.custom, 1);
+  assert.deepEqual(sheet.Products[4].slice(0, 2), ['CNK-02', 'Custom Necklace (Initial H pendant)'], 'the next custom necklace SKU');
+  assert.equal(sheet.Products[4][col('H')], 'Custom one-off');
+  const row = sheet['Custom Orders'][5];
+  assert.deepEqual(row.slice(0, 5), ['2026-12-01', 'Hiba Saad', 'Custom Necklace (Initial H pendant) - CNK-02', 'CNK-02', '350']);
+  assert.deepEqual(row.slice(col('J'), col('Q') + 1), ['800', '400', '2026-12-01', '', '', 'Cash', 'In Production', '']);
+  assert.deepEqual(customSynced.p, [{ id: 'c1', updated_at: '2026-12-01T10:00:00Z', sku: 'CNK-02', workbook_ref: 'CO002', batch_added: false }]);
+  assert.equal(customSynced.p_next_custom, 3, 'the next CO number follows the tab');
+
+  // Delivered: the rest paid, the supplier cost known.
+  customs = [{ ...base, sku: 'CNK-02', workbook_ref: 'CO002', status: 'Delivered', final_payment: 400, final_payment_method: 'whish',
+    delivered_on: '2026-12-10', supplier: 'Raffos', supplier_cost: 360, updated_at: '2026-12-10T10:00:00Z' }];
+  db = [order('S020', { custom_id: 'c1', custom_ref: 'CO002', custom_sku: 'CNK-02', channel: 'In person', status: 'delivered',
+    customer_name: 'Hiba Saad', items: [{ sku: 'CNK-02', unit_price: 800, quantity: 1, made_to_order: false }] })];
+  out = await (await run()).json();
+  assert.deepEqual(sheet['Custom Orders'][5].slice(col('M'), col('Q') + 1), ['400', '2026-12-10', 'Cash', 'Delivered', '2026-12-10']);
+  assert.deepEqual(sheet['Production Batches'][3].slice(1, 4), ['2026-12-10', 'Raffos', 'CNK-02']);
+  assert.equal(sheet['Production Batches'][3][col('J')], '360');
+  const sale = sheet.Sales.find((r) => r[0] === 'S020');
+  assert.equal(sale[col('E')], 'CNK-02');
+  assert.equal(sale[col('M')], '', 'the payments are on the Custom Orders tab, not counted twice');
+  assert.equal(sale[col('AA')], 'CO002', 'the Sales row points at the custom order');
+  assert.equal(customSynced.p[0].batch_added, true);
+});
+
+test('a custom order whose row is not in the workbook yet waits for it before its Sales row', async () => {
+  db = [order('S021', { custom_id: 'c9', custom_ref: null, custom_sku: null, channel: 'In person', status: 'delivered',
+    items: [{ sku: null, unit_price: 500, quantity: 1, made_to_order: false }] })];
+  await run();
+  assert.equal(sheet.Sales.some((r) => r[0] === 'S021'), false);
 });

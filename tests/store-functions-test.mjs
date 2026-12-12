@@ -354,10 +354,11 @@ const exportOrders = [
 
 test('the sales download matches the Sales tab columns and leaves formula columns empty', () => {
   const lines = salesCsv(exportOrders).replace(/^\uFEFF/, '').trim().split('\r\n').map((l) => l.split(','));
-  assert.equal(lines[0].length, 26, 'columns A to Z');
+  assert.equal(lines[0].length, 27, 'columns A to AA');
   assert.equal(lines[0][24], 'Gift Voucher Code');
+  assert.equal(lines[0][26], 'Custom Order #');
   assert.deepEqual(lines[1], ['S017', '2026-11-02', 'Rana Haddad', 'Website', 'BR-02', '', '1', '450.00', 'Percentage', '0', '',
-    'Cash', '350.00', '', '', '', '', '', '', '', '', '', '', '', 'GV0001-AAAAAA', '100.00']);
+    'Cash', '350.00', '', '', '', '', '', '', '', '', '', '', '', 'GV0001-AAAAAA', '100.00', '']);
   assert.deepEqual(lines[2].slice(0, 13), ['S017', '2026-11-02', 'Rana Haddad', 'Website', 'EA-04', '', '2', '120.00', 'Percentage', '0', '', 'Cash', '240.00']);
   assert.equal(lines[2][24], '', 'the voucher is used up on the first piece');
   assert.equal(lines[3][12], '0.00', 'nothing counts as received before delivery');

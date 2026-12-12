@@ -586,6 +586,58 @@ select pg_temp.check(not has_function_privilege('anon', 'public.record_sale(json
                      and not has_function_privilege('authenticated', 'public.record_sale(jsonb)', 'execute'),
   'only the server can record sales');
 
+-- Custom orders: recorded with the deposit (CO number), then delivered with the rest, which makes them a sale.
+select record_custom_order('{"channel":"In person","customer_name":"Hiba Saad","phone":"+961 3 111 222","email":"Hiba@Example.com",
+    "piece_type":"Necklace","description":"Initial H pendant","agreed_price":800,"deposit":400,"payment_method":"cash",
+    "estimated_cost":350,"order_date":"2026-12-01"}'::jsonb) as co \gset
+select pg_temp.check((:'co'::jsonb)->>'reference' = 'CO005' and ((:'co'::jsonb)->>'still_to_pay')::numeric = 400
+                     and (:'co'::jsonb)->>'status' = 'In Production' and (:'co'::jsonb)->>'email' = 'hiba@example.com',
+  'a custom order gets the next CO number after the workbook''s CO004, with what is still to pay');
+select pg_temp.expect_error($$select record_custom_order('{"channel":"In person","customer_name":"Lea","piece_type":"Ring",
+    "description":"x","agreed_price":300,"deposit":500,"payment_method":"cash"}')$$, 'must be between');
+select pg_temp.expect_error($$select record_custom_order('{"channel":"In person","customer_name":"Lea","piece_type":"Crown",
+    "description":"x","agreed_price":300,"payment_method":"cash"}')$$, 'type of piece');
+select pg_temp.check((set_custom_order_status('co005', 'Ready'))->>'status' = 'Ready', 'the owner can mark a custom order ready');
+select pg_temp.expect_error($$select deliver_custom_order('{"reference":"CO005","final_payment":300,"final_payment_method":"cash"}')$$,
+  'The rest to pay is .400');
+select (select next_order_number from store_settings where id = 1) as next_s \gset
+select deliver_custom_order('{"reference":"CO005","final_payment":400,"final_payment_method":"whish","supplier":"Raffos",
+    "supplier_cost":360}'::jsonb) as delivered \gset
+select pg_temp.check((:'delivered'::jsonb)->>'reference' = 'S' || lpad(:'next_s', 3, '0')
+                     and ((:'delivered'::jsonb)->>'total')::numeric = 800
+                     and (:'delivered'::jsonb)->'items'->0->>'name' = 'Custom necklace: Initial H pendant'
+                     and (select status = 'Delivered' and final_payment = 400 and supplier_cost = 360 and order_id is not null
+                            from custom_orders where reference = 'CO005')
+                     and (select status = 'delivered' and channel = 'In person' and payment_method = 'whish'
+                            from orders where id = (select order_id from custom_orders where reference = 'CO005')),
+  'delivery makes the custom order a sale with the next S number, paid in full');
+select pg_temp.expect_error($$select deliver_custom_order('{"reference":"CO005","final_payment":0}')$$, 'already delivered');
+select pg_temp.expect_error($$select set_custom_order_status('CO005', 'Cancelled')$$, 'already delivered or cancelled');
+select pg_temp.check((select x->>'custom_ref' is null and x->'items'->0->>'sku' is null
+                        from json_array_elements(workbook_orders()) x
+                       where x->>'reference' = (:'delivered'::jsonb)->>'reference'),
+  'before the workbook gives it a SKU, the sale waits for one');
+select custom_orders_synced(jsonb_build_array(jsonb_build_object('id', id, 'sku', 'CNK-04', 'workbook_ref', 'CO005',
+         'batch_added', true, 'updated_at', updated_at)), 7)
+  from custom_orders where reference = 'CO005';
+select pg_temp.check((select sku = 'CNK-04' and workbook_ref = 'CO005' and batch_added and not workbook_dirty
+                        from custom_orders where reference = 'CO005')
+                     and (select x->>'custom_ref' = 'CO005' and x->'items'->0->>'sku' = 'CNK-04'
+                            from json_array_elements(workbook_orders()) x
+                           where x->>'reference' = (:'delivered'::jsonb)->>'reference')
+                     and (select next_custom_order_number = 7 from store_settings where id = 1)
+                     and not exists (select 1 from jsonb_array_elements(workbook_custom_orders()) x where x->>'reference' = 'CO005'),
+  'the workbook''s SKU and CO number are kept, the sale row gets them, and numbering follows the workbook');
+select record_custom_order('{"channel":"WhatsApp","customer_name":"Lea","piece_type":"Ring","description":"Emerald ring",
+    "agreed_price":600,"deposit":0,"payment_method":"cash"}'::jsonb)->>'reference' as co2 \gset
+select pg_temp.check(:'co2' = 'CO007' and (set_custom_order_status(:'co2', 'Cancelled'))->>'status' = 'Cancelled'
+                     and jsonb_array_length(owner_custom_orders()) >= 2,
+  'a custom order can be cancelled, and the owner''s list shows recent ones');
+select pg_temp.check(not has_function_privilege('anon', 'public.record_custom_order(jsonb)', 'execute')
+                     and not has_function_privilege('authenticated', 'public.deliver_custom_order(jsonb)', 'execute')
+                     and not has_table_privilege('authenticated', 'public.custom_orders', 'select'),
+  'only the server can record or read custom orders');
+
 -- The stock table shows each piece's name and code, and the length of pieces without a size.
 select pg_temp.check((select piece = 'Fortune Necklace (NK-01)' and length = '40 cm chain + 6 cm drop chain'
                         from stock where product_slug = 'horseshoe-necklace' and metal = 'yellow' and size = '')

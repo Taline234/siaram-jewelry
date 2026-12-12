@@ -2766,3 +2766,10 @@ main:focus { outline: none; }
 .offer-consent { font-family: var(--font-sans); font-size: 0.72rem; line-height: 1.6; color: var(--green-mid); margin: 0; }
 .offer-consent a { color: inherit; text-decoration: underline; }
 .offer-no { margin-top: 12px; font-family: var(--font-sans); font-size: 0.85rem; }
+
+/* Owner: custom orders (js/account.js renderCustom) */
+.custom-form { margin-top: 24px; }
+.custom-row .custom-status { margin: 0; min-width: 150px; }
+.deliver-form { flex-basis: 100%; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.custom-admin .custom-row { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; line-height: 1.6; }
+.custom-admin .custom-row > div:first-child { flex: 1 1 320px; }
