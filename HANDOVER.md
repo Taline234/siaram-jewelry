@@ -59,6 +59,11 @@ on it and say "read HANDOVER.md first".
   Custom Orders row number wins: the sync writes the row, then stores its `CO###`, the next custom SKU from Products
   (CNK/CEA/CRG/CBR/CAK-##) and, when a supplier cost was entered on delivery, a Production Batches row. The Sales row
   gets the `CO###` in column AA so its Total Paid adds the deposit, and its cash column is left blank.
+- Recorded sales and custom orders (not made in person) can be **sent with the courier**: "How does the customer get it?"
+  takes the address; the order becomes `fulfilment = 'delivery'`, gets the area's fee, and `courier_collect` says what
+  the driver collects for the jewellery (the price, the rest of a custom order, or 0 if already paid). It is then set to
+  `ready`, which books Wakilni as for website orders. A custom order stays Ready until its sale is delivered, then
+  becomes Delivered (trigger `custom_order_follow`); if the sale is cancelled it goes back to Ready with no sale.
 
 ## Zoho
 - `zoho-sync` (every 10 minutes) copies items, stock, invoices, payments and voids into Zoho Inventory/Books (EU);

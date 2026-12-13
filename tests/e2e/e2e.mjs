@@ -791,6 +791,63 @@ const [coDownload] = await Promise.all([page.waitForEvent('download'), page.clic
 assert.equal(coDownload.suggestedFilename(), `Siaram-receipt-${delivered.reference}.pdf`);
 await shot('account-custom-orders');
 step('the owner records a custom order with a deposit (deposit receipt emailed), marks it ready, then delivered: it becomes a sale with its receipt');
+
+// Sent with the courier: a custom order from Instagram, then a sale from WhatsApp.
+await page.fill('.custom-form [name=customer_name]', 'Maya Courier');
+await page.fill('.custom-form [name=phone]', '70 123 456');
+assert.ok(await page.locator('.custom-form .courier-fields').isHidden(), 'given in person by default');
+assert.ok(await page.$eval('.custom-form [name=handover] option[value=courier]', (o) => o.disabled), 'an in-person order is handed over');
+await page.selectOption('.custom-form [name=channel]', 'Instagram');
+await page.selectOption('.custom-form [name=handover]', 'courier');
+assert.ok(await page.locator('.custom-form [name=address]').isHidden(), 'the address goes in the courier boxes');
+await page.selectOption('.custom-form [name=governorate]', 'Mount Lebanon');
+await page.fill('.custom-form [name=city]', 'Jounieh');
+await page.fill('.custom-form [name=street]', 'Main road, Building 2');
+await page.fill('.custom-form [name=description]', 'Name bracelet');
+await page.selectOption('.custom-form [name=piece_type]', 'Bracelet');
+await page.fill('.custom-form [name=agreed_price]', '600');
+await page.fill('.custom-form [name=deposit]', '300');
+await page.click('.custom-form [type=submit]');
+await page.waitForFunction(() => /Maya Courier/.test(document.querySelector('.custom-admin > .form-msg')?.textContent || ''));
+const [co2] = await q("select reference from custom_orders where customer_name = 'Maya Courier'");
+const co2Row = `.custom-row[data-ref="${co2.reference}"]`;
+assert.match(await page.locator(co2Row).textContent(), /to send with the courier/);
+await page.click(`${co2Row} .custom-deliver`);
+assert.equal(await page.inputValue(`${co2Row} .deliver-form [name=city]`), 'Jounieh', 'the address is filled in from the order');
+assert.equal(await page.inputValue(`${co2Row} .deliver-form [name=governorate]`), 'Mount Lebanon');
+assert.ok(await page.locator(`${co2Row} .deliver-form [name=delivered_on]`).isHidden(), 'no delivery date until Wakilni delivers it');
+assert.ok(await page.locator(`${co2Row} .deliver-form [name=final_payment_method]`).isHidden(), 'the driver collects it in cash');
+assert.equal(await page.locator(`${co2Row} .deliver-form [type=submit]`).textContent(), 'Book the Courier');
+await page.click(`${co2Row} .deliver-form [type=submit]`);
+await page.waitForFunction(() => /is with the courier as sale/.test(document.querySelector('.custom-admin > .form-msg')?.textContent || ''));
+assert.match(await page.locator('.custom-admin > .form-msg').textContent(), /driver collects \$305\.00\s+in cash, including the \$5\.00 delivery fee/);
+const [co2Sale] = await q(`select o.status, o.fulfilment, o.city, o.courier_collect, c.status as custom_status from custom_orders c
+  join orders o on o.id = c.order_id where c.reference = '${co2.reference}'`);
+assert.deepEqual([co2Sale.status, co2Sale.fulfilment, co2Sale.city, Number(co2Sale.courier_collect), co2Sale.custom_status],
+  ['ready', 'delivery', 'Jounieh', 300, 'Ready']);
+assert.match(await page.locator(co2Row).textContent(), /With the courier as sale S\d+/);
+await q(`update orders set status = 'delivered' where id = (select order_id from custom_orders where reference = '${co2.reference}')`);
+assert.equal((await q(`select status from custom_orders where reference = '${co2.reference}'`))[0].status, 'Delivered',
+  'delivered by Wakilni, the custom order is delivered');
+await page.click('.account-tabs a[href="#sale"]');
+await page.waitForSelector('.sale-form');
+assert.ok(await page.$eval('.sale-form [name=handover] option[value=courier]', (o) => o.disabled), 'an in-person sale is handed over');
+await page.selectOption('.sale-form [name=channel]', 'WhatsApp');
+await page.selectOption('.sale-form [name=handover]', 'courier');
+await page.fill('.sale-form [name=customer_name]', 'Nour Courier');
+await page.fill('.sale-form [name=phone]', '3 444 555');
+await page.selectOption('.sale-form [name=governorate]', 'Beirut');
+await page.fill('.sale-form [name=city]', 'Achrafieh');
+await page.fill('.sale-form [name=street]', 'Sursock St');
+await page.selectOption('.sale-line [name=slug]', 'horseshoe-necklace');
+await page.uncheck('.sale-line [name=from_stock]');
+await page.click('.sale-form [type=submit]');
+await page.waitForSelector('.sale-courier-note');
+assert.match(await page.locator('.sale-courier-note').textContent(), /booked with Wakilni once the piece is made/);
+const [courierSale] = await q("select status, fulfilment, governorate, courier_collect from orders where customer_name = 'Nour Courier'");
+assert.deepEqual([courierSale.status, courierSale.fulfilment, courierSale.governorate, Number(courierSale.courier_collect) > 0],
+  ['preparing', 'delivery', 'Beirut', true]);
+step('custom orders and sales from Instagram or WhatsApp can be sent with the courier: the address is kept and Wakilni books it');
 await setState({ ownerEmails: 'owner@siaram.test' });
 step('the owner records an Instagram sale with two pieces; it gets the next order number, the customer gets the receipt, and the owner can download it');
 

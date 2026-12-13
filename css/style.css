@@ -2773,3 +2773,10 @@ main:focus { outline: none; }
 .deliver-form { flex-basis: 100%; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .custom-admin .custom-row { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; line-height: 1.6; }
 .custom-admin .custom-row > div:first-child { flex: 1 1 320px; }
+
+/* How the customer gets a recorded sale or custom piece (Record a Sale, Custom Orders) */
+.handover { margin: 4px 0 12px; }
+.courier-fields { border-left: 2px solid var(--line); padding-left: 14px; margin-top: 4px; }
+.courier-fields .check { margin: 6px 0; }
+.sale-courier-note { font-weight: 500; }
+.courier-fields[hidden], .field[hidden] { display: none; }
