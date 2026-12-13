@@ -17,6 +17,8 @@ export default async (req) => {
   if (!(await rpc('claim_dispatch_email', { p_order_id: orderId }))) return json({ sent: false, reason: 'already sent or not dispatched' });
 
   const order = await rpc('order_summary', { p_order_id: orderId });
+  // A sale you recorded without the customer's email: nothing to send.
+  if (!order.email) return json({ sent: false, reason: 'no email' });
   if (isPickup(order)) {
     const cash = cashOnDelivery(order);
     const sent = await sendEmail({

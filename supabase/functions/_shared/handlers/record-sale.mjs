@@ -99,6 +99,13 @@ export async function emailDeposit(c) {
   }
 }
 
+// Where the courier takes it, for a sale or custom order sent with Wakilni.
+const courierFields = (body) => ({
+  handover: body.handover === 'courier' ? 'courier' : 'in_person', courier_collects: body.courier_collects === true,
+  governorate: text(body.governorate, 40), city: text(body.city, 100), street: text(body.street, 300),
+  building: text(body.building, 100), floor: text(body.floor, 20),
+});
+
 async function customAction(body) {
   const action = text(body.action, 20);
   if (action === 'custom') {
@@ -111,6 +118,7 @@ async function customAction(body) {
       deposit: body.deposit === '' || body.deposit == null ? 0 : Number(body.deposit),
       estimated_cost: body.estimated_cost === '' || body.estimated_cost == null ? null : Number(body.estimated_cost),
       payment_method: text(body.payment_method, 20),
+      handover: body.handover === 'Courier' ? 'Courier' : 'In person', governorate: text(body.governorate, 40), city: text(body.city, 100),
     };
     if (order.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) throw new CustomerError('Please check the email address.');
     if ([order.agreed_price, order.deposit, order.estimated_cost].some((n) => n != null && !Number.isFinite(n))) {
@@ -131,14 +139,15 @@ async function customAction(body) {
       final_payment_method: text(body.final_payment_method, 20),
       supplier: text(body.supplier, 80),
       supplier_cost: body.supplier_cost === '' || body.supplier_cost == null ? null : Number(body.supplier_cost),
+      phone: text(body.phone, 40), ...courierFields(body),
     };
     if (!Number.isFinite(delivery.final_payment) || (delivery.supplier_cost != null && !Number.isFinite(delivery.supplier_cost))) {
       throw new CustomerError('Please check the amounts.');
     }
     const order = await rpc('deliver_custom_order', { p: delivery });
     const emailed = Boolean(order.email) && await emailReceipt(order, delivery.delivered_on);
-    return json({ reference: order.reference, custom_reference: order.custom_reference, total: order.total,
-      receipt_emailed: emailed ? order.email : null });
+    return json({ reference: order.reference, custom_reference: order.custom_reference, total: order.total, status: order.status,
+      courier_collect: order.courier_collect, delivery_fee: order.delivery_fee, receipt_emailed: emailed ? order.email : null });
   }
   return null;
 }
@@ -175,6 +184,7 @@ export default async (req) => {
       payment_method: text(body.payment_method, 20),
       voucher_code: text(body.voucher_code, 40),
       discount_percent: discountPercent(body.discount),
+      ...courierFields(body),
       items: items.map((i) => ({
         slug: text(i.slug, 80), metal: text(i.metal, 10), size: text(i.size, 20), quantity: Number(i.quantity),
         unit_price: i.unit_price === '' || i.unit_price == null ? null : Number(i.unit_price), from_stock: i.from_stock !== false,
@@ -186,6 +196,7 @@ export default async (req) => {
     const emailed = Boolean(order.email) && body.send_receipt !== false
       && await emailReceipt({ ...order, channel: sale.channel }, sale.sale_date);
     return json({ reference: order.reference, total: order.total, status: order.status, receipt_emailed: emailed ? order.email : null,
+      fulfilment: order.fulfilment, courier_collect: order.courier_collect, delivery_fee: order.delivery_fee,
       discount_percent: Number(order.discount_percent) || 0, discount_amount: Number(order.discount_amount) || 0 });
   } catch (err) {
     if (err instanceof CustomerError) return json({ error: err.message }, 400);

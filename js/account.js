@@ -519,6 +519,54 @@ async function renderVouchers(panel, session) {
 // (Custom Orders, Products, Production Batches and Sales tabs) within 10 minutes.
 const CUSTOM_TYPES = ['Necklace', 'Earrings', 'Ring', 'Bracelet', 'Anklet'];
 const CUSTOM_PAY = [['cash', 'Cash'], ['whish', 'Whish'], ['card', 'Card'], ['bank', 'Bank transfer']];
+
+// How the customer gets a sale or custom piece: handed over in person (or collected by them or their driver), or sent
+// with the courier, which books Wakilni to pick it up from you. Sales made in person are always handed over.
+const deliveryAreas = async () => {
+  const { data } = await client.from('delivery_areas').select('governorate, accepts_orders, delivery_fee').order('sort');
+  return (data || []).filter((a) => a.accepts_orders);
+};
+function handoverFields(areas, { handover = 'in_person', governorate = '', city = '', street = '', phone = null, collect = null } = {}) {
+  const opt = (v, l, chosen) => `<option value="${escapeHtml(v)}"${v === chosen ? ' selected' : ''}>${escapeHtml(l)}</option>`;
+  const fees = [...new Set(areas.map((a) => (a.delivery_fee == null ? null : Number(a.delivery_fee))))];
+  const fee = fees.length === 1 && fees[0] != null ? `the ${money(fees[0])} delivery fee` : 'the delivery fee';
+  return `<div class="handover">
+      <label class="field"><span>How does the customer get it?</span><select name="handover">
+        ${opt('in_person', 'Given in person or collected', handover)}${opt('courier', 'Sent with the courier (Wakilni)', handover)}</select></label>
+      <div class="courier-fields"${handover === 'courier' ? '' : ' hidden'}>
+        <div class="form-grid">
+          <label class="field"><span>Governorate</span><select name="governorate"><option value="">Choose</option>
+            ${areas.map((a) => opt(a.governorate, a.governorate, governorate)).join('')}</select></label>
+          ${field('city', 'Town or area', `maxlength="100" autocomplete="off" value="${escapeHtml(city)}"`)}
+          ${field('street', 'Street and building', `maxlength="300" autocomplete="off" value="${escapeHtml(street)}"`)}
+          ${field('floor', 'Floor (optional)', 'maxlength="20" autocomplete="off"')}
+          ${phone == null ? '' : field('phone', "Customer's phone (for the driver)", `type="tel" maxlength="40" value="${escapeHtml(phone)}"`)}
+        </div>
+        ${collect ? `<label class="check"><input type="checkbox" name="courier_collects" checked /> <span>The driver collects ${collect} in cash
+          (untick it if they already paid)</span></label>` : ''}
+        <p class="field-note">Wakilni picks it up from you and delivers it; the customer pays ${fee} to the driver, as on the website.
+          The customer's phone number is needed for the driver.</p>
+      </div>
+    </div>`;
+}
+// Shows the address only for the courier, and keeps sales made in person as handed over.
+function wireHandover(form, channel) {
+  const select = form.querySelector('[name=handover]');
+  const sync = () => {
+    const inPerson = channel && channel.value === 'In person';
+    select.querySelector('[value=courier]').disabled = inPerson;
+    if (inPerson) select.value = 'in_person';
+    form.querySelector('.courier-fields').hidden = select.value !== 'courier';
+    form.dispatchEvent(new Event('handover'));
+  };
+  select.addEventListener('change', sync);
+  channel?.addEventListener?.('change', sync);
+  sync();
+}
+const courierBody = (f) => (f.handover.value === 'courier' ? {
+  handover: 'courier', governorate: f.governorate.value, city: f.city.value, street: f.street.value, floor: f.floor.value,
+  courier_collects: Boolean(f.courier_collects?.checked),
+} : { handover: 'in_person' });
 const CUSTOM_STATUS = ['Deposit Paid', 'In Production', 'Ready'];
 const day = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
@@ -550,14 +598,24 @@ async function renderCustom(panel, session, _profile, notice = '') {
   }).join('');
   panel.innerHTML = '<p class="field-note">Loading custom orders…</p>';
   let list;
+  let areas;
   try {
-    list = await (await ownerCall(session, 'GET', null, '?custom=list')).json();
+    [list, areas] = await Promise.all([ownerCall(session, 'GET', null, '?custom=list').then((r) => r.json()), deliveryAreas()]);
   } catch (err) {
     panel.innerHTML = `<p class="form-msg form-error" role="alert">${escapeHtml(err.message)}</p>`;
     return;
   }
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' });
   const open = list.filter((c) => !['Delivered', 'Cancelled'].includes(c.status));
+  const withCourier = (c) => Boolean(c.order_reference) && c.status !== 'Delivered';
+  const courierLine = (c) => {
+    const track = c.courier_tracking_url && /^https:\/\//.test(c.courier_tracking_url)
+      ? ` &middot; <a href="${escapeHtml(c.courier_tracking_url)}" target="_blank" rel="noopener">track it</a>` : '';
+    return `<br><strong>With the courier</strong> as sale <strong>${escapeHtml(c.order_reference)}</strong>${c.tracking_number
+      ? ` &middot; tracking ${escapeHtml(c.tracking_number)}${track}` : ' &middot; being booked with Wakilni'}.
+      It is marked delivered by itself once Wakilni delivers it.${c.courier_error
+      ? `<br><span class="form-error">Wakilni did not accept the booking: ${escapeHtml(c.courier_error)}</span>` : ''}`;
+  };
   const closed = list.filter((c) => ['Delivered', 'Cancelled'].includes(c.status));
   const card = (c) => `<div class="order-card custom-row" data-ref="${escapeHtml(c.reference)}">
       <div><strong>${escapeHtml(c.reference)}</strong> &middot; ${escapeHtml(c.customer_name)}
@@ -565,11 +623,13 @@ async function renderCustom(panel, session, _profile, notice = '') {
         Custom ${escapeHtml(c.piece_type.toLowerCase())}: ${escapeHtml(c.description)}<br>
         Agreed ${money(c.agreed_price)} &middot; deposit ${money(c.deposit)}
         ${c.status === 'Delivered' ? `&middot; delivered ${escapeHtml(day(c.delivered_on))} as sale <strong>${escapeHtml(c.order_reference || '')}</strong>`
-          : c.status === 'Cancelled' ? '' : `&middot; <strong>still to pay ${money(c.still_to_pay)}</strong>`}</div>
+          : c.status === 'Cancelled' ? '' : withCourier(c) ? courierLine(c) : `&middot; <strong>still to pay ${money(c.still_to_pay)}</strong>
+            &middot; ${c.handover === 'Courier' ? 'to send with the courier' : 'to give in person'}`}</div>
       <div class="voucher-actions">
-        ${open.includes(c) ? `<label class="field custom-status"><span class="sr-only">Status</span>
+        ${withCourier(c) ? '<button type="button" class="link-btn custom-receipt">Download receipt</button>'
+          : open.includes(c) ? `<label class="field custom-status"><span class="sr-only">Status</span>
             <select name="status">${opts(CUSTOM_STATUS, c.status)}</select></label>
-          <button type="button" class="btn btn-primary custom-deliver">Mark delivered</button>
+          <button type="button" class="btn btn-primary custom-deliver">${c.handover === 'Courier' ? 'Send with the courier' : 'Mark delivered'}</button>
           <button type="button" class="link-btn custom-cancel">Cancel order</button>`
           : `<span class="order-status">${escapeHtml(c.status)}</span>
              ${c.order_reference ? '<button type="button" class="link-btn custom-receipt">Download receipt</button>' : ''}`}
@@ -601,6 +661,7 @@ async function renderCustom(panel, session, _profile, notice = '') {
         <label class="field"><span>Type of piece</span><select name="piece_type">${opts(CUSTOM_TYPES, 'Necklace')}</select></label>
         <label class="field"><span>Gold</span><select name="metal">${opts(METALS, 'yellow')}</select></label>
       </div>
+      ${handoverFields(areas)}
       <label class="field"><span>The piece (shown on the receipts)</span><input name="description" maxlength="300" required
         placeholder="e.g. Heart pendant with the initial H, emerald" /></label>
       <div class="form-grid">
@@ -645,7 +706,11 @@ async function renderCustom(panel, session, _profile, notice = '') {
     });
     row.querySelector('.custom-deliver')?.addEventListener('click', () => {
       if (row.querySelector('.deliver-form')) return;
+      const still = Number(c.still_to_pay);
       row.insertAdjacentHTML('beforeend', `<form class="deliver-form" novalidate>
+          ${c.channel === 'In person' ? '<input type="hidden" name="handover" value="in_person" />' : handoverFields(areas, {
+            handover: c.handover === 'Courier' ? 'courier' : 'in_person', governorate: c.governorate || '', city: c.city || '',
+            street: c.address || '', phone: c.phone || '', collect: still > 0 ? `the ${money(still)} still to pay` : null })}
           <div class="form-grid">
             ${field('delivered_on', 'Date delivered', `type="date" value="${today}" min="${c.order_date}" max="${today}"`)}
             ${field('final_payment', `Rest paid now ($, ${money(c.still_to_pay)} to pay)`, `type="number" min="0" step="0.01" value="${Number(c.still_to_pay)}"`)}
@@ -659,6 +724,21 @@ async function renderCustom(panel, session, _profile, notice = '') {
         </form>`);
       const form = row.querySelector('.deliver-form');
       form.querySelector('.deliver-close').addEventListener('click', () => form.remove());
+      // With the courier there is no delivery date yet, and when the driver collects the rest it is paid in cash.
+      const layout = () => {
+        const courier = form.elements.handover.value === 'courier';
+        const collects = courier && Boolean(form.elements.courier_collects?.checked);
+        form.elements.delivered_on.closest('.field').hidden = courier;
+        form.elements.final_payment_method.closest('.field').hidden = collects;
+        form.elements.final_payment.closest('.field').querySelector('span').textContent = courier
+          ? `Rest to pay ($, ${money(still)})` : `Rest paid now ($, ${money(still)} to pay)`;
+        form.querySelector('[type=submit]').textContent = courier ? 'Book the Courier' : 'Confirm Delivery';
+      };
+      if (form.querySelector('.handover')) {
+        form.addEventListener('handover', layout);
+        form.elements.courier_collects?.addEventListener('change', layout);
+        wireHandover(form, { value: c.channel });
+      }
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = form.elements;
@@ -666,13 +746,19 @@ async function renderCustom(panel, session, _profile, notice = '') {
         send.disabled = true;
         formMessage(form, '');
         try {
+          const courier = courierBody(f);
           const res = await ownerCall(session, 'POST', { action: 'deliver', reference: c.reference, delivered_on: f.delivered_on.value,
             final_payment: f.final_payment.value, final_payment_method: f.final_payment_method.value,
-            supplier: f.supplier.value, supplier_cost: f.supplier_cost.value });
+            supplier: f.supplier.value, supplier_cost: f.supplier_cost.value, phone: f.phone?.value || '', ...courier });
           const body = await res.json();
-          await renderCustom(panel, session, null, `${c.reference} is delivered: sale <strong>${escapeHtml(body.reference)}</strong>,
-            ${money(body.total)}. ${body.receipt_emailed ? `The receipt and the care and warranty card were emailed to ${escapeHtml(body.receipt_emailed)}.`
-              : 'No email was sent: use Download receipt below to send it on WhatsApp.'}`);
+          const mailed = body.receipt_emailed ? `The receipt and the care and warranty card were emailed to ${escapeHtml(body.receipt_emailed)}.`
+            : 'No email was sent: use Download receipt below to send it on WhatsApp.';
+          const driver = Number(body.courier_collect || 0) + Number(body.delivery_fee || 0);
+          await renderCustom(panel, session, null, courier.handover === 'courier'
+            ? `${c.reference} is with the courier as sale <strong>${escapeHtml(body.reference)}</strong>: it is being booked with Wakilni,
+              and you will get an email with the tracking number and the label to stick on the box. The driver collects ${money(driver)}
+              in cash${Number(body.delivery_fee) > 0 ? `, including the ${money(body.delivery_fee)} delivery fee` : ''}. ${mailed}`
+            : `${c.reference} is delivered: sale <strong>${escapeHtml(body.reference)}</strong>, ${money(body.total)}. ${mailed}`);
         } catch (err) {
           formMessage(form, err.message);
           send.disabled = false;
@@ -682,6 +768,10 @@ async function renderCustom(panel, session, _profile, notice = '') {
   });
 
   const form = panel.querySelector('.custom-form');
+  form.addEventListener('handover', () => {
+    form.elements.address.closest('.field').hidden = form.elements.handover.value === 'courier';
+  });
+  wireHandover(form, form.elements.channel);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formMessage(form, '');
@@ -697,6 +787,8 @@ async function renderCustom(panel, session, _profile, notice = '') {
         phone: f.phone.value, email: f.email.value, address: f.address.value, piece_type: f.piece_type.value,
         metal: f.metal.value, description: f.description.value, agreed_price: f.agreed_price.value, deposit: f.deposit.value,
         payment_method: f.payment_method.value, estimated_cost: f.estimated_cost.value, notes: f.notes.value,
+        ...(f.handover.value === 'courier' ? { handover: 'Courier', governorate: f.governorate.value, city: f.city.value,
+          address: f.street.value || f.address.value } : { handover: 'In person' }),
       });
       const c = await res.json();
       await renderCustom(panel, session, null, `Custom order <strong>${escapeHtml(c.reference)}</strong> recorded for
@@ -889,9 +981,10 @@ function renderWorkbook(panel, session) {
 const METALS = [['yellow', 'Yellow gold'], ['rose', 'Rose gold'], ['white', 'White gold']];
 
 async function renderSale(panel, session) {
-  const [{ data: products }, { data: stock }] = await Promise.all([
+  const [{ data: products }, { data: stock }, areas] = await Promise.all([
     client.from('products').select('slug, name, price, sizes, sku').order('name'),
     client.rpc('available_stock'),
+    deliveryAreas(),
   ]);
   const bySlug = Object.fromEntries((products || []).map((p) => [p.slug, p]));
   const inStock = new Set((stock || []).map((r) => `${r.product_slug}|${r.metal}|${r.size}`));
@@ -924,6 +1017,7 @@ async function renderSale(panel, session) {
         ${field('email', 'Email (optional, to send the receipt)', 'type="email" maxlength="200"')}
         ${field('address', 'Address (optional)', 'maxlength="300" autocomplete="off"')}
       </div>
+      ${handoverFields(areas, { collect: 'the total' })}
       <h4 class="sale-sub">Pieces</h4>
       <div class="sale-lines">${line()}</div>
       <button type="button" class="link-btn sale-add">+ Add another piece</button>
@@ -941,6 +1035,11 @@ async function renderSale(panel, session) {
 
   const form = panel.querySelector('form');
   const lines = form.querySelector('.sale-lines');
+  // Sent with the courier: the address goes in the courier's boxes instead.
+  form.addEventListener('handover', () => {
+    form.elements.address.closest('.field').hidden = form.elements.handover.value === 'courier';
+  });
+  wireHandover(form, form.elements.channel);
   // "10%", "10" or "12.5 %" -> 10, 10, 12.5; anything else -> null (shown as a problem).
   const percent = () => {
     const s = form.elements.discount.value.replace(/\s+/g, '');
@@ -1009,6 +1108,10 @@ async function renderSale(panel, session) {
     }));
     if (items.some((i) => !i.slug)) return formMessage(form, 'Please choose the piece for every line.');
     if (percent() === null) return formMessage(form, 'Please enter the discount as a percentage, like 10%.');
+    const courier = courierBody(f);
+    if (courier.courier_collects && f.payment_method.value !== 'cash') {
+      return formMessage(form, 'When the driver collects the payment, choose Cash under "How was it paid?".');
+    }
     const button = form.querySelector('[type=submit]');
     button.disabled = true;
     try {
@@ -1021,6 +1124,7 @@ async function renderSale(panel, session) {
           email: f.email.value, payment_method: f.payment_method.value, voucher_code: f.voucher_code.value, notes: f.notes.value, items,
           discount: f.discount.value,
           address: f.address.value,
+          ...courier,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -1030,6 +1134,10 @@ async function renderSale(panel, session) {
           <h2>${escapeHtml(body.reference)}</h2>
           <p>Total ${money(body.total)}${body.discount_amount > 0 ? ` after a ${body.discount_percent}% discount (-${money(body.discount_amount)})` : ''}. ${body.status === 'preparing' ? 'Pieces not taken from stock are marked as being made.' : 'Stock has been updated.'}
             It will be in your workbook within 10 minutes.</p>
+          ${body.fulfilment === 'delivery' ? `<p class="sale-courier-note">${body.status === 'ready'
+            ? `It is being booked with Wakilni: you will get an email with the tracking number and the label to stick on the box.
+               The driver collects ${money(Number(body.courier_collect || 0) + Number(body.delivery_fee || 0))} in cash${Number(body.delivery_fee) > 0 ? `, including the ${money(body.delivery_fee)} delivery fee` : ''}.`
+            : 'It will be booked with Wakilni once the piece is made: set the order to <strong>ready</strong> in Supabase then.'}</p>` : ''}
           <p class="sale-receipt-note">${body.receipt_emailed
             ? `The receipt and the care and warranty card were emailed to ${escapeHtml(body.receipt_emailed)}.`
             : 'No email was sent. Download the receipt to send it on WhatsApp.'}</p>

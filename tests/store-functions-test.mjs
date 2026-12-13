@@ -1090,3 +1090,16 @@ test('a first-order code: 10% off in the emails, the deposit and the workbook ro
   assert.equal(pay.cash, 108, 'the in-stock piece: $120 less 10%');
   assert.match(financeRowsHtml(order), /120\.00<\/td><td[^>]*>Percentage<\/td><td[^>]*>0\.1<\/td>/, 'Discount Value 0.1, as the workbook expects');
 });
+
+test('a sale or custom order sent with the courier: the driver collects what you set, plus the fee; the workbook waits for it', () => {
+  const sent = { reference: 'S030', channel: 'Instagram', status: 'ready', fulfilment: 'delivery', payment_method: 'cash', total: 500,
+    delivery_fee: 5, discount_percent: 0, items: [{ sku: 'NK-05', unit_price: 500, quantity: 1, made_to_order: false }] };
+  assert.equal(collectionAmount({ ...sent, courier_collect: 500 }), 505, 'the price and the delivery fee');
+  assert.equal(collectionAmount({ ...sent, courier_collect: 0, payment_method: 'whish' }), 5, 'already paid: only the fee');
+  assert.equal(collectionAmount({ ...sent, total: 900, courier_collect: 300 }), 305, 'a custom piece: only the rest still to pay');
+  const cashCol = (o) => salesCsv([{ ...o, sale_date: '2026-12-13', customer_name: 'Nour' }]).replace(/^﻿/, '').trim()
+    .split('\r\n')[1].split(',')[12];
+  assert.equal(cashCol({ ...sent, courier_collect: 500 }), '0.00', 'cash on delivery counts once delivered');
+  assert.equal(cashCol({ ...sent, courier_collect: 500, status: 'delivered' }), '500.00');
+  assert.equal(cashCol({ ...sent, courier_collect: 0, payment_method: 'whish' }), '500.00', 'already paid counts at once');
+});

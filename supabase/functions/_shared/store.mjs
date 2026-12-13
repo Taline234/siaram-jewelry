@@ -201,7 +201,10 @@ export function pickupWhen(order) {
 
 // What the customer hands the driver: the in-stock jewellery still to pay plus the delivery fee.
 export function cashOnDelivery(order) {
-  return paymentSplit(order).cash + (feeKnown(order) ? Number(order.delivery_fee) : 0);
+  const fee = feeKnown(order) ? Number(order.delivery_fee) : 0;
+  // A sale or custom order you sent with the courier says itself what the driver collects for the jewellery.
+  if (order.courier_collect != null) return Number(order.courier_collect) + fee;
+  return paymentSplit(order).cash + fee;
 }
 
 // Delivery as its own line, then one total for the driver (and the Whish part, if any).

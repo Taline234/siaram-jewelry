@@ -405,7 +405,7 @@ alter table public.orders add constraint orders_payment_method_check
 alter table public.orders alter column payment_method set default 'cash';
 alter table public.orders drop constraint if exists orders_status_check;
 alter table public.orders add constraint orders_status_check
-  check (status in ('received','awaiting_payment','paid','preparing','dispatched','delivered','cancelled'));
+  check (status in ('received','awaiting_payment','paid','preparing','ready','dispatched','delivered','cancelled'));
 -- One order per checkout submission: a repeated or double-clicked submission returns the first order.
 alter table public.orders add column if not exists submission_id text unique;
 alter table public.orders alter column governorate drop not null;
@@ -548,6 +548,7 @@ begin
   insert into public.stock (product_slug, metal, size, quantity)
   select i.product_slug, i.metal, i.size, i.quantity from public.order_items i
    where i.order_id = new.id and not i.made_to_order
+     and exists (select 1 from public.products p where p.slug = i.product_slug)  -- a custom piece has no stock
   on conflict (product_slug, metal, size)
     do update set quantity = stock.quantity + excluded.quantity, updated_at = now();
   return new;
@@ -698,6 +699,10 @@ alter table public.orders add column if not exists pickup_date date;
 alter table public.orders add column if not exists pickup_time text;
 
 -- What the website and the order emails get back about an order.
+-- What the courier collects in cash for the jewellery on an order you sent yourself (a recorded sale or a custom order),
+-- not counting the delivery fee; empty for website orders, where the payment method decides it.
+alter table public.orders add column if not exists courier_collect numeric(10,2) check (courier_collect >= 0);
+
 create or replace function public.order_summary(p_order_id uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
     select jsonb_build_object(
@@ -710,7 +715,7 @@ language sql stable security definer set search_path = public as $$
       'discount_percent', o.discount_percent, 'discount_amount', o.discount_amount,
       'tracking_number', o.tracking_number, 'preferred_contact', o.preferred_contact, 'courier_tracking_url', o.courier_tracking_url, 'is_gift', o.is_gift, 'gift_recipient_name', o.gift_recipient_name,
       'gift_recipient_phone', o.gift_recipient_phone, 'gift_message', o.gift_message,
-      'pickup_date', o.pickup_date, 'pickup_time', o.pickup_time,
+      'pickup_date', o.pickup_date, 'pickup_time', o.pickup_time, 'courier_collect', o.courier_collect,
       'items', (select jsonb_agg(jsonb_build_object('sku', i.sku, 'name', i.name, 'unit_price', i.unit_price,
                                                     'quantity', i.quantity, 'metal', i.metal, 'size', i.size,
                                                     'stone', i.stone, 'made_to_order', i.made_to_order)
@@ -1133,6 +1138,9 @@ declare
   v_date      date := coalesce(nullif(p->>'sale_date', '')::date, (now() at time zone 'Asia/Beirut')::date);
   v_pct       numeric(5,2) := coalesce(nullif(p->>'discount_percent', '')::numeric, 0);
   v_off       numeric(10,2) := 0;
+  -- 'courier': booked with Wakilni at once (or when a piece being made is ready); otherwise handed over or collected.
+  v_courier   boolean := coalesce(p->>'handover', '') = 'courier';
+  v_collects  boolean := coalesce((p->>'courier_collects')::boolean, false);
 begin
   if coalesce(trim(p->>'customer_name'), '') = '' then
     raise exception 'Please enter the customer''s name.' using errcode = 'P0001';
@@ -1152,13 +1160,20 @@ begin
   if jsonb_typeof(p->'items') <> 'array' or jsonb_array_length(p->'items') = 0 then
     raise exception 'Please add at least one piece.' using errcode = 'P0001';
   end if;
+  if v_courier and p->>'channel' = 'In person' then
+    raise exception 'A sale made in person is handed over there: choose Given in person or collected.' using errcode = 'P0001';
+  end if;
+  if v_courier and v_collects and p->>'payment_method' <> 'cash' then
+    raise exception 'When the courier collects the payment, it is paid in cash.' using errcode = 'P0001';
+  end if;
 
   update public.store_settings set next_order_number = next_order_number + 1 where id = 1
   returning 'S' || lpad((next_order_number - 1)::text, 3, '0') into v_ref;
   insert into public.orders (reference, customer_name, email, phone, street, fulfilment, notes, subtotal, total, age_confirmed,
                              payment_method, status, channel, created_at)
   values (v_ref, trim(p->>'customer_name'), lower(trim(coalesce(p->>'email', ''))), trim(coalesce(p->>'phone', '')),
-          nullif(left(trim(coalesce(p->>'address', '')), 300), ''), 'collection', nullif(trim(p->>'notes'), ''), 0, 0, true, p->>'payment_method', 'delivered', p->>'channel',
+          nullif(left(trim(coalesce(p->>'address', '')), 300), ''), 'collection', nullif(trim(p->>'notes'), ''), 0, 0, true, p->>'payment_method',
+          case when v_courier then 'preparing' else 'delivered' end, p->>'channel',
           (v_date + time '12:00') at time zone 'Asia/Beirut')
   returning id into v_order_id;
 
@@ -1218,8 +1233,12 @@ begin
   update public.orders
      set subtotal = v_subtotal, discount_percent = v_pct, discount_amount = v_off,
          voucher_code = v_voucher.code, voucher_amount = v_discount, total = v_subtotal - v_off - v_discount,
-         status = case when v_made then 'preparing' else 'delivered' end
+         status = case when v_made or v_courier then 'preparing' else 'delivered' end
    where id = v_order_id;
+  if v_courier then
+    perform private.send_with_courier(v_order_id, p,
+      case when v_collects then (select total from public.orders where id = v_order_id) else 0 end, not v_made);
+  end if;
   return public.order_summary(v_order_id);
 end $$;
 
@@ -1266,13 +1285,25 @@ create table if not exists public.custom_orders (
 );
 alter table public.custom_orders enable row level security;
 revoke all on public.custom_orders from anon, authenticated;
+-- How the customer gets the piece: handed over in person (or collected), or sent with the courier to this address.
+alter table public.custom_orders add column if not exists handover text not null default 'In person'
+  check (handover in ('In person', 'Courier'));
+alter table public.custom_orders add column if not exists governorate text;
+alter table public.custom_orders add column if not exists city text;
+
+-- (Also added with the courier section below; needed here for the owner's list.)
+alter table public.orders add column if not exists courier_tracking_url text;
+alter table public.orders add column if not exists courier_error text;
 
 create or replace function public.custom_order_json(c public.custom_orders) returns jsonb
 language sql stable set search_path = public as $$
   select to_jsonb(c) - 'workbook_dirty' - 'batch_added'
-         || jsonb_build_object('order_reference', (select o.reference from public.orders o where o.id = c.order_id),
-                               'still_to_pay', case when c.status in ('Delivered', 'Cancelled') then 0
-                                                    else c.agreed_price - c.deposit end);
+         || jsonb_build_object('order_reference', o.reference, 'order_status', o.status,
+                               'tracking_number', o.tracking_number, 'courier_tracking_url', o.courier_tracking_url,
+                               'courier_error', o.courier_error, 'courier_collect', o.courier_collect,
+                               'still_to_pay', case when c.status in ('Delivered', 'Cancelled') or o.id is not null then 0
+                                                    else c.agreed_price - c.deposit end)
+    from (select 1) one left join public.orders o on o.id = c.order_id;
 $$;
 
 create or replace function public.record_custom_order(p jsonb) returns jsonb
@@ -1315,16 +1346,25 @@ begin
   if v_date > (now() at time zone 'Asia/Beirut')::date then
     raise exception 'The order date cannot be in the future.' using errcode = 'P0001';
   end if;
+  if coalesce(nullif(p->>'handover', ''), 'In person') not in ('In person', 'Courier') then
+    raise exception 'Please choose how the customer gets the piece.' using errcode = 'P0001';
+  end if;
+  if p->>'handover' = 'Courier' and p->>'channel' = 'In person' then
+    raise exception 'An order made in person is handed over in person: choose Given in person or collected.' using errcode = 'P0001';
+  end if;
 
   update public.store_settings set next_custom_order_number = next_custom_order_number + 1 where id = 1
   returning 'CO' || lpad((next_custom_order_number - 1)::text, 3, '0') into v_ref;
   insert into public.custom_orders (reference, order_date, channel, customer_name, phone, email, address, piece_type,
-                                    description, metal, agreed_price, deposit, payment_method, estimated_cost, notes, status)
+                                    description, metal, agreed_price, deposit, payment_method, estimated_cost, notes, status,
+                                    handover, governorate, city)
   values (v_ref, v_date, p->>'channel', trim(p->>'customer_name'), trim(coalesce(p->>'phone', '')),
           lower(trim(coalesce(p->>'email', ''))), nullif(left(trim(coalesce(p->>'address', '')), 300), ''), p->>'piece_type',
           left(trim(p->>'description'), 300), coalesce(nullif(p->>'metal', ''), 'yellow'), v_price, v_deposit,
           p->>'payment_method', v_cost, nullif(left(trim(coalesce(p->>'notes', '')), 1000), ''),
-          case when v_deposit > 0 then 'In Production' else 'Deposit Paid' end)
+          case when v_deposit > 0 then 'In Production' else 'Deposit Paid' end,
+          coalesce(nullif(p->>'handover', ''), 'In person'), nullif(trim(coalesce(p->>'governorate', '')), ''),
+          nullif(left(trim(coalesce(p->>'city', '')), 100), ''))
   returning * into v_row;
   return public.custom_order_json(v_row);
 end $$;
@@ -1338,10 +1378,11 @@ begin
     raise exception 'Please choose a status.' using errcode = 'P0001';
   end if;
   update public.custom_orders set status = p_status, workbook_dirty = true, updated_at = now()
-   where reference = upper(p_reference) and status not in ('Delivered', 'Cancelled')
+   where reference = upper(p_reference) and status not in ('Delivered', 'Cancelled') and order_id is null
   returning * into v_row;
   if not found then
-    raise exception 'Custom order % is already delivered or cancelled, or does not exist.', upper(p_reference) using errcode = 'P0001';
+    raise exception 'Custom order % is already delivered, cancelled or with the courier, or does not exist.', upper(p_reference)
+      using errcode = 'P0001';
   end if;
   return public.custom_order_json(v_row);
 end $$;
@@ -1358,6 +1399,9 @@ declare
   v_ref     text;
   v_order   uuid;
   v_label   text;
+  -- With the courier: booked with Wakilni now; the order becomes Delivered when Wakilni delivers it (custom_order_follow).
+  v_courier  boolean := coalesce(p->>'handover', '') = 'courier';
+  v_collects boolean := coalesce((p->>'courier_collects')::boolean, false);
 begin
   select * into v_row from public.custom_orders where reference = upper(p->>'reference') for update;
   if not found then
@@ -1365,6 +1409,15 @@ begin
   end if;
   if v_row.status in ('Delivered', 'Cancelled') then
     raise exception 'Custom order % is already %.', v_row.reference, lower(v_row.status) using errcode = 'P0001';
+  end if;
+  if v_row.order_id is not null then
+    raise exception 'Custom order % is already with the courier.', v_row.reference using errcode = 'P0001';
+  end if;
+  if v_courier and v_row.channel = 'In person' then
+    raise exception 'An order made in person is handed over in person.' using errcode = 'P0001';
+  end if;
+  if v_courier and v_collects then
+    v_method := 'cash';
   end if;
   if v_date > (now() at time zone 'Asia/Beirut')::date or v_date < v_row.order_date then
     raise exception 'Please check the delivery date.' using errcode = 'P0001';
@@ -1387,16 +1440,25 @@ begin
                              payment_method, status, channel, created_at)
   values (v_ref, v_row.customer_name, v_row.email, v_row.phone, v_row.address, 'collection', v_row.notes,
           v_row.agreed_price, v_row.agreed_price, true, case when v_paid > 0 then v_method else v_row.payment_method end,
-          'delivered', v_row.channel, (v_date + time '12:00') at time zone 'Asia/Beirut')
+          case when v_courier then 'preparing' else 'delivered' end, v_row.channel, (v_date + time '12:00') at time zone 'Asia/Beirut')
   returning id into v_order;
   insert into public.order_items (order_id, product_slug, sku, name, unit_price, quantity, metal, size, made_to_order)
   values (v_order, 'custom-' || lower(v_row.reference), v_row.sku, left(v_label, 300), v_row.agreed_price, 1, v_row.metal, '', false);
 
   update public.custom_orders
-     set status = 'Delivered', delivered_on = v_date, final_payment = v_paid, final_payment_method = case when v_paid > 0 then v_method end,
+     set status = case when v_courier then 'Ready' else 'Delivered' end, delivered_on = case when v_courier then null else v_date end,
+         final_payment = v_paid, final_payment_method = case when v_paid > 0 then v_method end,
          supplier = nullif(left(trim(coalesce(p->>'supplier', '')), 80), ''), supplier_cost = v_cost, order_id = v_order,
+         handover = case when v_courier then 'Courier' else 'In person' end,
+         governorate = case when v_courier then p->>'governorate' else governorate end,
+         city = case when v_courier then nullif(left(trim(coalesce(p->>'city', '')), 100), '') else city end,
+         address = case when v_courier then nullif(left(trim(coalesce(p->>'street', '')), 300), '') else address end,
          workbook_dirty = true, updated_at = now()
    where id = v_row.id;
+  if v_courier then
+    perform private.send_with_courier(v_order, p || jsonb_build_object('phone', coalesce(nullif(trim(p->>'phone'), ''), v_row.phone)),
+                                      case when v_collects then v_paid else 0 end, true);
+  end if;
   return public.order_summary(v_order) || jsonb_build_object('custom_reference', v_row.reference, 'channel', v_row.channel,
                                                              'sale_date', v_date);
 end $$;
@@ -1911,7 +1973,7 @@ language sql stable security definer set search_path = public as $$
            o.customer_name, o.email, o.phone,
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
                      nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
-           o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
+           o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent, o.courier_collect,
            c.id as custom_id, c.workbook_ref as custom_ref, c.sku as custom_sku,
            (select json_agg(json_build_object('sku', coalesce(i.sku, c.sku), 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)
@@ -2160,6 +2222,58 @@ grant execute on function public.claim_courier_booking(uuid, boolean), public.co
   public.record_courier_booking(uuid, bigint, text, text, text), public.courier_orders_open(),
   public.courier_status_update(uuid, int, text) to service_role;
 
+-- A sale or custom order you recorded and send with the courier (Account -> Record a Sale or Custom Orders): the
+-- address is checked, the delivery fee is the area's (paid by the customer to the driver, as on the website), and the
+-- order is set to 'ready', which books it with Wakilni (order_ready). p_collect is what the driver collects for the
+-- jewellery: the price, or 0 when it was already paid. A piece still being made waits as 'preparing'.
+create or replace function private.send_with_courier(p_order uuid, p jsonb, p_collect numeric, p_ready boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_area public.delivery_areas;
+begin
+  if coalesce(trim(p->>'phone'), '') = '' then
+    raise exception 'Please enter the customer''s phone number for the courier.' using errcode = 'P0001';
+  end if;
+  select * into v_area from public.delivery_areas where governorate = p->>'governorate';
+  if not found or not v_area.accepts_orders then
+    raise exception 'Please choose a governorate the courier delivers to.' using errcode = 'P0001';
+  end if;
+  if coalesce(trim(p->>'city'), '') = '' then
+    raise exception 'Please enter the town or area for the courier.' using errcode = 'P0001';
+  end if;
+  if coalesce(trim(p->>'street'), '') = '' then
+    raise exception 'Please enter the street and building for the courier.' using errcode = 'P0001';
+  end if;
+  update public.orders
+     set fulfilment = 'delivery', governorate = v_area.governorate, city = left(trim(p->>'city'), 100),
+         street = left(trim(p->>'street'), 300), building = nullif(left(trim(coalesce(p->>'building', '')), 100), ''),
+         floor = nullif(left(trim(coalesce(p->>'floor', '')), 20), ''), phone = left(trim(p->>'phone'), 40),
+         delivery_fee = v_area.delivery_fee, courier_collect = p_collect,
+         status = case when p_ready then 'ready' else 'preparing' end
+   where id = p_order;
+end $$;
+revoke execute on function private.send_with_courier(uuid, jsonb, numeric, boolean) from public, anon, authenticated;
+
+-- A custom order sent with the courier follows its sale: Delivered (with the day) once Wakilni delivers it, and back
+-- to Ready, without a sale, if the sale is cancelled.
+create or replace function private.custom_order_follow() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'delivered' then
+    update public.custom_orders set status = 'Delivered', delivered_on = (now() at time zone 'Asia/Beirut')::date,
+           workbook_dirty = true, updated_at = now()
+     where order_id = new.id and status <> 'Delivered';
+  else
+    update public.custom_orders set status = 'Ready', order_id = null, final_payment = null, final_payment_method = null,
+           workbook_dirty = true, updated_at = now()
+     where order_id = new.id and status <> 'Delivered';
+  end if;
+  return new;
+end $$;
+drop trigger if exists custom_order_follow on public.orders;
+create trigger custom_order_follow after update of status on public.orders
+  for each row when (new.status in ('delivered', 'cancelled') and old.status is distinct from new.status)
+  execute function private.custom_order_follow();
+
 -- Orders where every piece is in stock are booked with Wakilni automatically, right after the order emails go out
 -- (place-order calls this). Orders with a made-to-order piece wait until you set them to 'ready' yourself.
 create or replace function public.auto_ready_order(p_reference text) returns boolean
@@ -2231,7 +2345,7 @@ language sql stable security definer set search_path = public as $$
            o.customer_name, o.email, o.phone,
            concat_ws(', ', nullif(o.street, ''), 'Building ' || nullif(o.building, ''), 'Floor ' || nullif(o.floor, ''),
                      nullif(o.city, ''), nullif(o.governorate, ''), nullif(o.postal_code, ''), nullif(o.country, '')) as address,
-           o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent,
+           o.status, o.payment_method, o.channel, o.voucher_code, o.voucher_amount, o.discount_percent, o.courier_collect,
            c.id as custom_id, c.workbook_ref as custom_ref, c.sku as custom_sku,
            (select json_agg(json_build_object('sku', coalesce(i.sku, c.sku), 'unit_price', i.unit_price, 'quantity', i.quantity,
                                               'made_to_order', i.made_to_order)

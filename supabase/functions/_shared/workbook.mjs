@@ -34,8 +34,9 @@ const channelName = (c) => (c === 'In person' ? 'In Person' : c || 'Website');
 export function salesRows(orders) {
   const rows = [SALES_HEAD];
   for (const o of orders) {
-    // Sales recorded by the owner are paid when recorded, even if the piece is still being made.
-    const delivered = o.status === 'delivered' || (o.channel || 'Website') !== 'Website';
+    // Sales recorded by the owner are paid when recorded, even if the piece is still being made, unless the courier
+    // collects the payment: then, like a website order, it counts once delivered.
+    const delivered = o.status === 'delivered' || ((o.channel || 'Website') !== 'Website' && !(Number(o.courier_collect) > 0));
     let voucherLeft = cents(o.voucher_amount);
     const pct = Number(o.discount_percent) || 0;
     for (const i of o.items || []) {

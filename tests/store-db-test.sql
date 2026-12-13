@@ -585,6 +585,32 @@ select pg_temp.expect_error($$select record_sale('{"channel":"In person","custom
 select pg_temp.check(not has_function_privilege('anon', 'public.record_sale(jsonb)', 'execute')
                      and not has_function_privilege('authenticated', 'public.record_sale(jsonb)', 'execute'),
   'only the server can record sales');
+-- A sale sent with the courier: booked as a delivery ('ready' books Wakilni), the area's fee, and what the driver collects.
+insert into stock (product_slug, metal, size, quantity) values ('horseshoe-necklace', 'white', '', 2)
+  on conflict (product_slug, metal, size) do update set quantity = 2;
+select pg_temp.expect_error($$select record_sale('{"channel":"In person","customer_name":"Lea","payment_method":"cash","handover":"courier",
+    "items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1}]}')$$, 'made in person is handed over');
+select pg_temp.expect_error($$select record_sale('{"channel":"Instagram","customer_name":"Lea","payment_method":"whish","handover":"courier",
+    "courier_collects":true,"items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1}]}')$$, 'paid in cash');
+select pg_temp.expect_error($$select record_sale('{"channel":"Instagram","customer_name":"Lea","phone":"+961 3 000 000","payment_method":"cash",
+    "handover":"courier","governorate":"Beirut","street":"Hamra St","items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1}]}')$$,
+  'town or area');
+select pg_temp.expect_error($$select record_sale('{"channel":"Instagram","customer_name":"Lea","phone":"+961 3 000 000","payment_method":"cash",
+    "handover":"courier","governorate":"South","city":"Tyre","street":"Main St","items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1}]}')$$,
+  'governorate the courier delivers to');
+select record_sale('{"channel":"Instagram","customer_name":"Nour","phone":"+961 3 444 555","payment_method":"cash","handover":"courier",
+    "courier_collects":true,"governorate":"Beirut","city":"Achrafieh","street":"Sursock St, Building 4","floor":"2",
+    "items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1,"unit_price":500}]}'::jsonb) as rs_courier \gset
+select pg_temp.check((:'rs_courier'::jsonb)->>'status' = 'ready' and (:'rs_courier'::jsonb)->>'fulfilment' = 'delivery'
+                     and ((:'rs_courier'::jsonb)->>'courier_collect')::numeric = 500
+                     and ((:'rs_courier'::jsonb)->>'delivery_fee')::numeric = (select delivery_fee from delivery_areas where governorate = 'Beirut')
+                     and (select city = 'Achrafieh' and floor = '2' and governorate = 'Beirut' from orders where reference = (:'rs_courier'::jsonb)->>'reference')
+                     and claim_courier_booking((select id from orders where reference = (:'rs_courier'::jsonb)->>'reference')),
+  'a sale sent with the courier is ready to book, with the area''s fee and the total for the driver to collect');
+select record_sale('{"channel":"WhatsApp","customer_name":"Nour","phone":"+961 3 444 555","payment_method":"whish","handover":"courier",
+    "governorate":"Beirut","city":"Achrafieh","street":"Sursock St",
+    "items":[{"slug":"horseshoe-necklace","metal":"white","quantity":1,"unit_price":500}]}'::jsonb)->>'courier_collect' as rs_paid \gset
+select pg_temp.check(:'rs_paid'::numeric = 0, 'a sale already paid is sent with nothing to collect but the delivery fee');
 
 -- Custom orders: recorded with the deposit (CO number), then delivered with the rest, which makes them a sale.
 select record_custom_order('{"channel":"In person","customer_name":"Hiba Saad","phone":"+961 3 111 222","email":"Hiba@Example.com",
@@ -612,7 +638,7 @@ select pg_temp.check((:'delivered'::jsonb)->>'reference' = 'S' || lpad(:'next_s'
                             from orders where id = (select order_id from custom_orders where reference = 'CO005')),
   'delivery makes the custom order a sale with the next S number, paid in full');
 select pg_temp.expect_error($$select deliver_custom_order('{"reference":"CO005","final_payment":0}')$$, 'already delivered');
-select pg_temp.expect_error($$select set_custom_order_status('CO005', 'Cancelled')$$, 'already delivered or cancelled');
+select pg_temp.expect_error($$select set_custom_order_status('CO005', 'Cancelled')$$, 'already delivered, cancelled');
 select pg_temp.check((select x->>'custom_ref' is null and x->'items'->0->>'sku' is null
                         from json_array_elements(workbook_orders()) x
                        where x->>'reference' = (:'delivered'::jsonb)->>'reference'),
@@ -633,6 +659,36 @@ select record_custom_order('{"channel":"WhatsApp","customer_name":"Lea","piece_t
 select pg_temp.check(:'co2' = 'CO007' and (set_custom_order_status(:'co2', 'Cancelled'))->>'status' = 'Cancelled'
                      and jsonb_array_length(owner_custom_orders()) >= 2,
   'a custom order can be cancelled, and the owner''s list shows recent ones');
+-- A custom order sent with the courier: it stays Ready with its sale until Wakilni delivers it, then becomes Delivered.
+select record_custom_order('{"channel":"Instagram","customer_name":"Maya","phone":"+961 70 123 456","piece_type":"Bracelet",
+    "description":"Name bracelet","agreed_price":600,"deposit":300,"payment_method":"whish","handover":"Courier",
+    "governorate":"Mount Lebanon","city":"Jounieh","address":"Main road"}'::jsonb)->>'reference' as co3 \gset
+select pg_temp.check((select handover = 'Courier' and city = 'Jounieh' and address = 'Main road' from custom_orders where reference = :'co3'),
+  'a custom order remembers that it is to be sent with the courier, and where');
+select pg_temp.expect_error(format($$select deliver_custom_order('{"reference":"%s","final_payment":300,"handover":"courier",
+    "courier_collects":true,"governorate":"Mount Lebanon","street":"Main road"}')$$, :'co3'), 'town or area');
+select deliver_custom_order(jsonb_build_object('reference', :'co3', 'final_payment', 300, 'handover', 'courier', 'courier_collects', true,
+    'governorate', 'Mount Lebanon', 'city', 'Jounieh', 'street', 'Main road, Building 2', 'supplier_cost', 250)) as co3_sent \gset
+select pg_temp.check((:'co3_sent'::jsonb)->>'status' = 'ready' and ((:'co3_sent'::jsonb)->>'courier_collect')::numeric = 300
+                     and (select status = 'Ready' and delivered_on is null and order_id is not null and final_payment_method = 'cash'
+                                 and address = 'Main road, Building 2' from custom_orders where reference = :'co3')
+                     and (select payment_method = 'cash' and phone = '+961 70 123 456' from orders where reference = (:'co3_sent'::jsonb)->>'reference')
+                     and (select (x->>'still_to_pay')::numeric = 0 and x->>'order_status' = 'ready'
+                            from jsonb_array_elements(owner_custom_orders()) x where x->>'reference' = :'co3'),
+  'sending a custom order with the courier makes its sale, ready to book, with the rest for the driver to collect');
+select pg_temp.expect_error(format($$select set_custom_order_status('%s', 'In Production')$$, :'co3'), 'with the courier');
+select pg_temp.expect_error(format($$select deliver_custom_order('{"reference":"%s","final_payment":300,"final_payment_method":"cash"}')$$, :'co3'),
+  'already with the courier');
+update orders set status = 'cancelled' where reference = (:'co3_sent'::jsonb)->>'reference';
+select pg_temp.check((select status = 'Ready' and order_id is null and final_payment is null from custom_orders where reference = :'co3'),
+  'if its sale is cancelled, the custom order is back to Ready without a sale');
+select deliver_custom_order(jsonb_build_object('reference', :'co3', 'final_payment', 300, 'final_payment_method', 'whish', 'handover', 'courier',
+    'governorate', 'Mount Lebanon', 'city', 'Jounieh', 'street', 'Main road')) as co3_again \gset
+update orders set status = 'delivered' where reference = (:'co3_again'::jsonb)->>'reference';
+select pg_temp.check(((:'co3_again'::jsonb)->>'courier_collect')::numeric = 0
+                     and (select status = 'Delivered' and delivered_on = (now() at time zone 'Asia/Beirut')::date and workbook_dirty
+                            from custom_orders where reference = :'co3'),
+  'once Wakilni delivers it, the custom order is Delivered that day');
 select pg_temp.check(not has_function_privilege('anon', 'public.record_custom_order(jsonb)', 'execute')
                      and not has_function_privilege('authenticated', 'public.deliver_custom_order(jsonb)', 'execute')
                      and not has_table_privilege('authenticated', 'public.custom_orders', 'select'),
