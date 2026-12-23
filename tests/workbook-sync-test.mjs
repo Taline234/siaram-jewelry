@@ -15,6 +15,7 @@ process.env.ORDER_NOTIFY_EMAIL = 'shop@siaram.test';
 process.env.GOOGLE_SERVICE_ACCOUNT = JSON.stringify({ client_email: 'robot@siaram.iam.gserviceaccount.com', private_key: pem });
 process.env.WORKBOOK_SHEET_ID = 'sheet123';
 globalThis.RETRY_DELAY_MS = 0;
+let refuse = null;   // a tab Google answers '500 Internal error' for, whenever a write touches it
 let unavailable = 0; // how many Google Sheets answers are '503 unavailable' before it works again
 
 const { default: workbookSync } = await import('../supabase/functions/_shared/handlers/workbook-sync.mjs');
@@ -51,6 +52,7 @@ beforeEach(() => {
       ['NK-01-B1', '2025-09-24', 'Raffos', 'NK-01'], ['', '', '', '']],
   };
   customs = [];
+  refuse = null;
   customSynced = null;
   db = [];
   calls = [];
@@ -93,6 +95,7 @@ beforeEach(() => {
         return reply(200, { values: rows });
       }
       if (path === '/values:batchUpdate') {
+        if (refuse && body.data.some((d) => cellsOf(d.range).tab === refuse)) return reply(500, { error: { message: 'Internal error encountered.' } });
         for (const d of body.data) {
           const { tab, from, row } = cellsOf(d.range);
           while (sheet[tab].length < row) sheet[tab].push([]);
@@ -263,4 +266,31 @@ test('a custom order whose row is not in the workbook yet waits for it before it
     items: [{ sku: null, unit_price: 500, quantity: 1, made_to_order: false }] })];
   await run();
   assert.equal(sheet.Sales.some((r) => r[0] === 'S021'), false);
+});
+
+test('when Google refuses one tab, the rest is written, the email names the cells, and the next run adds nothing twice', async () => {
+  const base = { id: 'c3', reference: 'CO005', order_date: '2026-12-20', channel: 'In person', customer_name: 'Esme',
+    piece_type: 'Earrings', description: 'Esme Earring', metal: 'yellow', agreed_price: 700, deposit: 300,
+    payment_method: 'cash', estimated_cost: null, status: 'Delivered', final_payment: 400, final_payment_method: 'cash',
+    delivered_on: '2026-12-23', supplier: 'Raffos', supplier_cost: 300, updated_at: '2026-12-23T08:00:00Z',
+    sku: null, workbook_ref: null, batch_added: false };
+  customs = [base];
+  db = [order('S018', { custom_id: 'c3', custom_ref: null, custom_sku: null, channel: 'In person', status: 'delivered',
+    customer_name: 'Esme', items: [{ sku: null, unit_price: 700, quantity: 1, made_to_order: false }] })];
+  refuse = 'Products';
+  const res = await run();
+  assert.equal(res.status, 500);
+  assert.match(emails[0].html, /Internal error encountered\. \(while writing Products!A5:B5, Products!D5:E5, Products!G5:I5\)/);
+  assert.equal(sheet['Custom Orders'][5][2], 'Custom Earrings (Esme Earring) - CEA-01', 'the other tabs are written');
+  assert.ok(sheet.Sales.some((r) => r[0] === 'S018'));
+  const batchRows = sheet['Production Batches'].filter((r) => r[3] === 'CEA-01').length;
+  assert.equal(batchRows, 1);
+
+  refuse = null; // Google works again; the database still has no SKU or CO number for the order.
+  await run();
+  assert.deepEqual(sheet.Products.filter((r) => r[1] === 'Custom Earrings (Esme Earring)').map((r) => r[0]), ['CEA-01']);
+  assert.equal(sheet['Custom Orders'].filter((r) => r[1] === 'Esme').length, 1, 'the Custom Orders row is found again');
+  assert.equal(sheet['Production Batches'].filter((r) => r[3] === 'CEA-01').length, 1, 'and the batch');
+  assert.equal(sheet.Sales.filter((r) => r[0] === 'S018').length, 1, 'and the Sales row');
+  assert.deepEqual(customSynced.p.map((x) => [x.sku, x.workbook_ref, x.batch_added]), [['CEA-01', 'CO002', true]]);
 });
