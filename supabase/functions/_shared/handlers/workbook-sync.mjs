@@ -48,6 +48,29 @@ const blocksFor = (tabName, row, values, blocks, cell = (v) => v) => blocks.map(
 }));
 
 
+// All the writes at once; if Google refuses (other than for access), each range on its own, so everything that can be
+// written is, and the email says exactly which cells Google refused. Every write is safe to repeat: rows already
+// written are found again on the next run (Sales by invoice and SKU, Customers by name, custom orders by their rows).
+async function writeEach(token, writes) {
+  try {
+    await writeRanges(token, writes);
+    return;
+  } catch (err) {
+    if (/refused access|not found/i.test(String(err.message))) throw err;
+    const failed = [];
+    let reason = String(err.message);
+    for (const w of writes) {
+      try {
+        await writeRanges(token, [w]);
+      } catch (one) {
+        failed.push(w.range.replace(/'/g, ''));
+        reason = String(one.message);
+      }
+    }
+    if (failed.length) throw new Error(`${reason} (while writing ${failed.slice(0, 6).join(', ')}${failed.length > 6 ? '…' : ''})`);
+  }
+}
+
 const CUSTOM_PREFIX = { Necklace: 'CNK', Earrings: 'CEA', Ring: 'CRG', Bracelet: 'CBR', Anklet: 'CAK' };
 const PAY_LABEL = { cash: 'Cash', whish: 'Whish', card: 'Card', bank: 'Bank Transfer' };
 const pad = (n, w) => String(n).padStart(w, '0');
@@ -83,8 +106,14 @@ export async function syncCustomOrders(token, list, writes) {
     for (const c of list) {
       const out = { id: c.id, updated_at: c.updated_at, sku: c.sku, workbook_ref: c.workbook_ref, batch_added: false };
       const name = `Custom ${c.piece_type} (${String(c.description).slice(0, 60)})`;
+      const prefix = CUSTOM_PREFIX[c.piece_type] || 'COT';
+      // Written on an earlier run that then failed part-way: the same product row is found and used again.
       if (!out.sku) {
-        const prefix = CUSTOM_PREFIX[c.piece_type] || 'COT';
+        const again = products.slice(pHead + 1).find((r) => String(r[1] || '').trim() === name
+          && new RegExp(`^${prefix}-\\d+$`).test(String(r[0] || '').trim().toUpperCase()));
+        if (again) out.sku = String(again[0]).trim().toUpperCase();
+      }
+      if (!out.sku) {
         let n = 1;
         for (const k of skus) {
           const m = new RegExp(`^${prefix}-(\\d+)$`).exec(k);
@@ -108,6 +137,11 @@ export async function syncCustomOrders(token, list, writes) {
       ];
       const cell = (v) => (typeof v === 'number' ? v : safeText(v));
       if (!out.workbook_ref) {
+        const at = custom.findIndex((r, i) => i > cHead && String(r[1] || '').trim().toLowerCase() === String(c.customer_name).trim().toLowerCase()
+          && String(r[2] || '').trim() === `${name} - ${out.sku}`);
+        if (at >= 0) out.workbook_ref = `CO${pad(at - cHead, 3)}`;
+      }
+      if (!out.workbook_ref) {
         cLast += 1;
         out.workbook_ref = `CO${pad(cLast - cHead - 1, 3)}`;
         writes.push(...blocksFor(customTab, cLast, values, [[0, 4], [9, 16]], cell));
@@ -121,7 +155,9 @@ export async function syncCustomOrders(token, list, writes) {
           console.warn('workbook-sync: custom order row not found', out.workbook_ref);
         }
       }
-      if (delivered && c.supplier_cost != null && !c.batch_added) {
+      const batchThere = batches.slice(bHead + 1).some((r) => String(r[3] || '').trim().toUpperCase() === out.sku);
+      if (delivered && c.supplier_cost != null && !c.batch_added && batchThere) out.batch_added = true;
+      else if (delivered && c.supplier_cost != null && !c.batch_added) {
         bLast += 1;
         // Date Received, Supplier, SKU · Qty, Gold Weight, Gold $/g, Stone Cost, Supplier Cost / Unit.
         const row = ['', c.delivered_on, c.supplier || '', out.sku, '', 1, 0, 0, 0, Number(c.supplier_cost)];
@@ -233,7 +269,7 @@ export async function syncWorkbook(orders, token) {
     result.customers += 1;
   }
 
-  await writeRanges(token, writes);
+  await writeEach(token, writes);
   await rpc('custom_orders_synced', { p: done, p_next_custom: next });
   if (remove.length) {
     const ids = await tabIds(token);
