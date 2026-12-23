@@ -82,6 +82,7 @@ export async function syncCustomOrders(token, list, writes) {
   const customTab = env('WORKBOOK_CUSTOM_TAB') || 'Custom Orders';
   const productsTab = env('WORKBOOK_PRODUCTS_TAB') || 'Products';
   const batchesTab = env('WORKBOOK_BATCHES_TAB') || 'Production Batches';
+  const expensesTab = env('WORKBOOK_EXPENSES_TAB') || 'Expenses';
   let custom;
   let cHead;
   try {
@@ -102,6 +103,19 @@ export async function syncCustomOrders(token, list, writes) {
     const batches = await readRange(token, `${tab(batchesTab)}!A1:D`);
     const bHead = headingRow(batches, 'Batch ID (auto)', batchesTab);
     let bLast = lastUsed(batches, bHead, 3);
+    // The supplier's bill for a custom piece goes on Expenses too (the workbook checks every batch has its Gold bill).
+    // A workbook without the tab still gets everything else.
+    let expenses = null;
+    let eHead;
+    let eLast;
+    try {
+      expenses = await readRange(token, `${tab(expensesTab)}!A1:H`);
+      eHead = headingRow(expenses, 'Date', expensesTab);
+      eLast = lastUsed(expenses, eHead, 0);
+    } catch (err) {
+      console.warn('workbook-sync: no Expenses tab', err);
+      expenses = null;
+    }
 
     for (const c of list) {
       const out = { id: c.id, updated_at: c.updated_at, sku: c.sku, workbook_ref: c.workbook_ref, batch_added: false };
@@ -156,12 +170,24 @@ export async function syncCustomOrders(token, list, writes) {
         }
       }
       const batchThere = batches.slice(bHead + 1).some((r) => String(r[3] || '').trim().toUpperCase() === out.sku);
-      if (delivered && c.supplier_cost != null && !c.batch_added && batchThere) out.batch_added = true;
-      else if (delivered && c.supplier_cost != null && !c.batch_added) {
-        bLast += 1;
-        // Date Received, Supplier, SKU · Qty, Gold Weight, Gold $/g, Stone Cost, Supplier Cost / Unit.
-        const row = ['', c.delivered_on, c.supplier || '', out.sku, '', 1, 0, 0, 0, Number(c.supplier_cost)];
-        writes.push(...blocksFor(batchesTab, bLast, row, [[1, 3], [5, 9]], cell));
+      if (delivered && c.supplier_cost != null && !c.batch_added) {
+        if (!batchThere) {
+          bLast += 1;
+          // Date Received, Supplier, SKU · Qty, Gold Weight, Gold $/g, Stone Cost, Supplier Cost / Unit.
+          const row = ['', c.delivered_on, c.supplier || '', out.sku, '', 1, 0, 0, 0, Number(c.supplier_cost)];
+          writes.push(...blocksFor(batchesTab, bLast, row, [[1, 3], [5, 9]], cell));
+        }
+        // Its Gold bill, dated and paid on the delivery day (change the dates in the workbook if you paid on another
+        // day). Found by its SKU in the description, so it is never added twice.
+        const billThere = expenses && expenses.slice(eHead + 1).some((r) => String(r[2] || '').includes(`(${out.sku})`));
+        if (expenses && !billThere) {
+          eLast += 1;
+          const supplier = c.supplier || '';
+          const bill = [c.delivered_on, 'Gold', `${supplier ? `${supplier} ` : ''}custom ${String(c.piece_type).toLowerCase()} for ${c.customer_name}, ${out.workbook_ref} (${out.sku})`,
+            Number(c.supplier_cost), supplier, 'Cash', c.delivered_on,
+            `Added by the website when ${out.workbook_ref} was delivered. Change the dates or method if you paid the supplier differently.`];
+          writes.push(...blocksFor(expensesTab, eLast, bill, [[0, 7]], cell));
+        }
         out.batch_added = true;
       }
       done.push(out);

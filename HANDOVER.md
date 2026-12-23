@@ -57,7 +57,8 @@ on it and say "read HANDOVER.md first".
   "Mark delivered" with the rest of the payment turns it into an S-numbered sale (status delivered) with the receipt and
   care card. The website numbers them `CO###` from `store_settings.next_custom_order_number`, but the workbook's own
   Custom Orders row number wins: the sync writes the row, then stores its `CO###`, the next custom SKU from Products
-  (CNK/CEA/CRG/CBR/CAK-##) and, when a supplier cost was entered on delivery, a Production Batches row. The Sales row
+  (CNK/CEA/CRG/CBR/CAK-##) and, when a supplier cost was entered on delivery, a Production Batches row and the
+  supplier's Gold bill on Expenses (dated and paid on the delivery day, cash; the owner corrects the dates if needed). The Sales row
   gets the `CO###` in column AA so its Total Paid adds the deposit, and its cash column is left blank.
 - Recorded sales and custom orders (not made in person) can be **sent with the courier**: "How does the customer get it?"
   takes the address; the order becomes `fulfilment = 'delivery'`, gets the area's fee, and `courier_collect` says what
