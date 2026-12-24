@@ -171,7 +171,7 @@ function fakeZoho(method, path, query, body) {
     const invoice = { invoice_id: `inv-${body.invoice_number}`, ...body, status: 'draft', query: Object.fromEntries(query) };
     z.invoices[invoice.invoice_id] = invoice;
     // Zoho Inventory takes invoiced pieces out of stock.
-    for (const l of body.line_items) z.items[l.item_id].stock_on_hand -= l.quantity;
+    for (const l of body.line_items) if (l.item_id) z.items[l.item_id].stock_on_hand -= l.quantity;
     return ok({ invoice });
   }
   if (kind === 'invoices' && method === 'GET') {
@@ -354,6 +354,27 @@ test('an invoice already in Zoho (an earlier answer lost) is reused instead of f
   await run();
   assert.equal(db.zohoOrders['id-S035'].invoice_id, 'inv-S035');
   assert.equal(db.error, null);
+});
+
+test('a custom one-off piece goes on the invoice as a written line, and Zoho stock is left alone', async () => {
+  await run();
+  const before = stockOf('NK-08');
+  db.orders = [order('S018', { channel: 'WhatsApp', status: 'delivered', customer_name: 'Tamara Taleb', total: 1270,
+    items: [{ slug: 'custom-co005', sku: null, name: 'Custom earrings: Esme Earring', unit_price: 1270, quantity: 1,
+      metal: 'yellow', size: '', stone: '', made_to_order: false }] })];
+  const { body } = await run();
+  assert.equal(db.error, null);
+  assert.equal(body.invoices, 1);
+  assert.equal(body.payments, 1);
+  assert.equal(z.invoices['inv-S018'], undefined, 'not an Inventory invoice');
+  const invoice = books.invoices.S018;
+  const [line] = invoice.line_items;
+  assert.equal(line.item_id, undefined);
+  assert.equal(line.name, 'Custom earrings: Esme Earring');
+  assert.equal(line.rate, 1270);
+  assert.equal(invoice.balance, 0, 'paid in Zoho Books');
+  assert.equal(db.zohoOrders['id-S018'].invoice_id, 'binv-S018');
+  assert.equal(stockOf('NK-08'), before);
 });
 
 test('a problem is emailed once per reason and kept for the Zoho tab', async () => {
