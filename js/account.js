@@ -591,6 +591,38 @@ async function downloadReceipt(session, reference) {
   link.remove();
 }
 
+// A small form under a sale or custom order: emails its receipt and care and warranty card to the customer.
+function emailReceiptForm(holder, session, reference, email = '') {
+  if (holder.querySelector('.email-receipt-form')) return;
+  holder.insertAdjacentHTML('beforeend', `<form class="email-receipt-form" novalidate>
+      <div class="form-grid">
+        ${field('email', `Email the receipt for ${escapeHtml(reference)} to`, `type="email" maxlength="200" required value="${escapeHtml(email)}"`)}
+      </div>
+      <button type="submit" class="btn btn-primary">Email Receipt</button>
+      <p class="form-msg" role="status"></p>
+    </form>`);
+  const form = holder.querySelector('.email-receipt-form');
+  form.email.focus();
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = form.querySelector('.form-msg');
+    const button = form.querySelector('button');
+    msg.className = 'form-msg';
+    msg.textContent = '';
+    button.disabled = true;
+    try {
+      const r = await ownerCall(session, 'POST', { action: 'email_receipt', reference, email: form.email.value.trim() });
+      const body = await r.json();
+      msg.textContent = `The receipt and the care and warranty card were emailed to ${body.receipt_emailed}.`;
+    } catch (err) {
+      msg.className = 'form-msg form-error';
+      msg.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 async function renderCustom(panel, session, _profile, notice = '') {
   const opts = (list, chosen) => list.map((x) => {
     const [v, l] = Array.isArray(x) ? x : [x, x];
@@ -632,7 +664,8 @@ async function renderCustom(panel, session, _profile, notice = '') {
           <button type="button" class="btn btn-primary custom-deliver">${c.handover === 'Courier' ? 'Send with the courier' : 'Mark delivered'}</button>
           <button type="button" class="link-btn custom-cancel">Cancel order</button>`
           : `<span class="order-status">${escapeHtml(c.status)}</span>
-             ${c.order_reference ? '<button type="button" class="link-btn custom-receipt">Download receipt</button>' : ''}`}
+             ${c.order_reference ? `<button type="button" class="link-btn custom-receipt">Download receipt</button>
+               <button type="button" class="link-btn custom-email-receipt">Email receipt</button>` : ''}`}
       </div>
     </div>`;
 
@@ -703,6 +736,9 @@ async function renderCustom(panel, session, _profile, notice = '') {
     row.querySelector('.custom-receipt')?.addEventListener('click', async (e) => {
       e.target.disabled = true;
       try { await downloadReceipt(session, c.order_reference); e.target.disabled = false; } catch (err) { fail(err, [e.target]); }
+    });
+    row.querySelector('.custom-email-receipt')?.addEventListener('click', () => {
+      emailReceiptForm(row, session, c.order_reference, c.email || '');
     });
     row.querySelector('.custom-deliver')?.addEventListener('click', () => {
       if (row.querySelector('.deliver-form')) return;
@@ -1031,7 +1067,25 @@ async function renderSale(panel, session) {
       <p class="sale-total"><span class="sale-before" hidden>Full price <s></s> &middot; <span class="sale-off"></span> &middot; </span>Total: <strong>$0.00</strong></p>
       <p class="form-msg form-error" role="alert"></p>
       <button type="submit" class="btn btn-primary">Record Sale</button>
-    </form>`;
+    </form>
+    <div class="auth-card past-receipt">
+      <h3>Send an Earlier Receipt</h3>
+      <p class="field-note">For a sale already recorded: emails the customer its receipt and care and warranty card.</p>
+      <div class="form-grid">
+        ${field('past_reference', 'Sale number', 'maxlength="10" placeholder="e.g. S018" autocomplete="off"')}
+      </div>
+      <button type="button" class="btn btn-primary past-continue">Continue</button>
+      <p class="form-msg form-error past-msg" role="alert"></p>
+    </div>`;
+
+  const past = panel.querySelector('.past-receipt');
+  past.querySelector('.past-continue').addEventListener('click', () => {
+    const reference = past.querySelector('[name=past_reference]').value.trim().toUpperCase();
+    const msg = past.querySelector('.past-msg');
+    msg.textContent = /^S\d{3,}$/.test(reference) ? '' : 'Please give a sale number like S018.';
+    past.querySelector('.email-receipt-form')?.remove();
+    if (!msg.textContent) emailReceiptForm(past, session, reference);
+  });
 
   const form = panel.querySelector('form');
   const lines = form.querySelector('.sale-lines');
