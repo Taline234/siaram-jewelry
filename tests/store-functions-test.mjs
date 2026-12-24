@@ -985,8 +985,30 @@ test('a recorded sale can email the customer the receipt and care card, and the 
   assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
   assert.equal((await get('S020')).status, 404);
   assert.equal((await get('drop')).status, 400);
+
+  // An earlier sale's receipt, emailed again: to the address typed in, or else the one saved with the sale.
+  calls.length = 0;
+  let again = await (await post({ action: 'email_receipt', reference: 's019', email: 'tamara@talebs.com' })).json();
+  assert.equal(again.receipt_emailed, 'tamara@talebs.com');
+  assert.equal(emails()[0].to[0], 'tamara@talebs.com');
+  assert.deepEqual(emails()[0].attachments.map((a) => a.filename), ['Siaram-receipt-S019.pdf', 'Siaram-care-and-warranty-S019.pdf']);
+  calls.length = 0;
+  again = await (await post({ action: 'email_receipt', reference: 'S019' })).json();
+  assert.equal(again.receipt_emailed, 'nour@example.com');
+  recorded.email = null;
+  calls.length = 0;
+  let res = await post({ action: 'email_receipt', reference: 'S019' });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /enter the email address/);
+  res = await post({ action: 'email_receipt', reference: 'S019', email: 'not-an-email' });
+  assert.match((await res.json()).error, /check the email/);
+  res = await post({ action: 'email_receipt', reference: 'S020', email: 'a@b.co' });
+  assert.match((await res.json()).error, /no sale S020/);
+  assert.equal(emails().length, 0);
+
   handlers['/auth/v1/user'] = () => [200, { email: 'rana@example.com', email_confirmed_at: '2026-01-01' }];
   assert.equal((await get('S019')).status, 403, 'only the owner can download receipts');
+  assert.equal((await post({ action: 'email_receipt', reference: 'S019', email: 'a@b.co' })).status, 403, 'or send them');
 });
 
 test('the workbook download is one Excel file with a Sales tab and a Customers tab', async () => {

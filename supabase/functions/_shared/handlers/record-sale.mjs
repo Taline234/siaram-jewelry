@@ -8,6 +8,8 @@
 //   POST action=custom_status   In Production, Ready or Cancelled.
 //   POST action=deliver  a custom order is delivered and paid in full: it becomes a sale (S number), and the customer is
 //                        emailed the receipt and the care and warranty card.
+//   POST action=email_receipt   emails the receipt and care card of an earlier sale (S number) again, to the email given
+//                        or, without one, to the email saved with the sale.
 //   GET ?custom=list     the custom orders still open, and those delivered or cancelled in the last 60 days.
 import { CustomerError, configured, emailLayout, escapeHtml, isOwner, json, money, readJson, rpc, sendEmail, userFromRequest } from '../store.mjs';
 import { careWarrantyPdf, receiptPdf } from '../documents.mjs';
@@ -108,6 +110,19 @@ const courierFields = (body) => ({
 
 async function customAction(body) {
   const action = text(body.action, 20);
+  if (action === 'email_receipt') {
+    const reference = text(body.reference, 20).toUpperCase();
+    if (!/^S\d{3,}$/.test(reference)) throw new CustomerError('Please give a sale number like S019.');
+    const order = await rpc('order_receipt', { p_reference: reference });
+    if (!order) throw new CustomerError(`There is no sale ${reference}.`);
+    const to = text(body.email) || order.email || '';
+    if (!to) throw new CustomerError('Please enter the email address to send it to.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new CustomerError('Please check the email address.');
+    if (!await emailReceipt({ ...order, email: to }, order.sale_date)) {
+      return json({ error: 'The email could not be sent right now. Please try again in a few minutes.' }, 502);
+    }
+    return json({ reference, receipt_emailed: to });
+  }
   if (action === 'custom') {
     const order = {
       order_date: /^\d{4}-\d{2}-\d{2}$/.test(text(body.order_date)) ? text(body.order_date) : '',

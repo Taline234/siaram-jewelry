@@ -748,6 +748,20 @@ await page.waitForSelector('.zoho-card');
 assert.match(await page.locator('.zoho-card').textContent(), /ZOHO_CLIENT_ID/, 'the Zoho tab says which secrets to add first');
 assert.ok(await page.locator('.zoho-connect').isDisabled());
 await shot('account-zoho');
+// An earlier sale's receipt, sent again from the Record a Sale tab.
+await setState({ emails: [] });
+await page.click('.account-tabs a[href="#sale"]');
+await page.waitForSelector('.past-receipt');
+await page.fill('.past-receipt [name=past_reference]', 'drop');
+await page.click('.past-receipt .past-continue');
+assert.match(await page.locator('.past-receipt .past-msg').textContent(), /sale number like S018/);
+await page.fill('.past-receipt [name=past_reference]', saleRef.toLowerCase());
+await page.click('.past-receipt .past-continue');
+await page.fill('.past-receipt .email-receipt-form [name=email]', 'maya.later@example.com');
+await page.click('.past-receipt .email-receipt-form [type=submit]');
+await page.waitForFunction(() => /emailed to maya\.later@example\.com/.test(document.querySelector('.past-receipt .email-receipt-form .form-msg')?.textContent || ''));
+assert.equal((await setState({})).emails.find((e) => e.to[0] === 'maya.later@example.com')?.subject, `Your Siaram receipt ${saleRef}`);
+step('the owner can email the receipt of an earlier sale or custom order again, to any address');
 await setState({ emails: [] });
 await page.click('.account-tabs a[href="#custom"]');
 await page.waitForSelector('.custom-form');
@@ -789,6 +803,17 @@ assert.equal(finalMail?.subject, `Your Siaram receipt ${delivered.reference}`);
 assert.equal(finalMail.attachments.length, 2, 'receipt and care and warranty card');
 const [coDownload] = await Promise.all([page.waitForEvent('download'), page.click(`${coRow} .custom-receipt`)]);
 assert.equal(coDownload.suggestedFilename(), `Siaram-receipt-${delivered.reference}.pdf`);
+// The receipt emailed again later, to another address.
+await setState({ emails: [] });
+await page.click(`${coRow} .custom-email-receipt`);
+assert.equal(await page.inputValue(`${coRow} .email-receipt-form [name=email]`), 'hala.c@example.com', 'the saved email is filled in');
+await page.fill(`${coRow} .email-receipt-form [name=email]`, 'hala.work@example.com');
+await page.click(`${coRow} .email-receipt-form [type=submit]`);
+await page.waitForFunction(() => /emailed to hala\.work@example\.com/.test(document.querySelector('.email-receipt-form .form-msg')?.textContent || ''));
+const againMail = (await setState({})).emails.find((e) => e.to[0] === 'hala.work@example.com');
+assert.equal(againMail?.subject, `Your Siaram receipt ${delivered.reference}`);
+assert.equal(againMail.attachments.length, 2);
+await setState({ emails: [] });
 await shot('account-custom-orders');
 step('the owner records a custom order with a deposit (deposit receipt emailed), marks it ready, then delivered: it becomes a sale with its receipt');
 

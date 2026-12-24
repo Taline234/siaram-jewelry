@@ -53,6 +53,9 @@ on it and say "read HANDOVER.md first".
 - The owner's workbook lives in Google Sheets and is filled in by `workbook-sync` every 10 minutes
   (`supabase/functions/_shared/handlers/workbook-sync.mjs`; set-up in `STORE-SETUP.md`, "Finance workbook in Google Sheets").
   Tests: `node --test tests/workbook-sync-test.mjs`.
+- Receipts sent again: "Email receipt" on a delivered custom order, or "Send an Earlier Receipt" under Record a Sale,
+  emails any sale's receipt and care card (record-sale `action=email_receipt`) to the address typed in, or else the one
+  saved with the sale. The address typed is not saved.
 - Custom orders (Account > Custom Orders, owner only; table `custom_orders`): recorded with the deposit, then
   "Mark delivered" with the rest of the payment turns it into an S-numbered sale (status delivered) with the receipt and
   care card. The website numbers them `CO###` from `store_settings.next_custom_order_number`, but the workbook's own
