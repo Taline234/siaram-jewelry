@@ -48,6 +48,8 @@ beforeEach(() => {
       ['Order Date', 'Customer', 'Product / Description', 'SKU (custom design)'],
       ['2026-01-24', 'Ayoub', 'Custom Necklace (Efua) - CNK-01', 'CNK-01']],
     Products: [['Products'], ['SKU', 'Product Name'], ['NK-01', 'Fortune Necklace'], ['CNK-01', 'Custom Necklace (Efua)']],
+    Expenses: [['Expenses'], ['Date', 'Category', 'Description', 'Amount', 'Paid To (supplier)', 'Payment Method', 'Date Paid', 'Notes'],
+      ['2026-11-24', 'Gold', 'Tria restock', '236', 'Raffos', 'Cash', '2026-11-24', '']],
     'Production Batches': [['Production Batches'], ['Batch ID (auto)', 'Date Received', 'Supplier', 'SKU'],
       ['NK-01-B1', '2025-09-24', 'Raffos', 'NK-01'], ['', '', '', '']],
   };
@@ -259,6 +261,9 @@ test('a custom order gets a custom SKU, a Custom Orders row, and on delivery its
   assert.equal(sale[col('M')], '', 'the payments are on the Custom Orders tab, not counted twice');
   assert.equal(sale[col('AA')], 'CO002', 'the Sales row points at the custom order');
   assert.equal(customSynced.p[0].batch_added, true);
+  assert.deepEqual(sheet.Expenses[3].slice(0, 7), ['2026-12-10', 'Gold', 'Raffos custom necklace for Hiba Saad, CO002 (CNK-02)', '360',
+    'Raffos', 'Cash', '2026-12-10'], 'the supplier\'s Gold bill goes on Expenses, so the stock check matches');
+  assert.match(sheet.Expenses[3][7], /Added by the website when CO002 was delivered/);
 });
 
 test('a custom order whose row is not in the workbook yet waits for it before its Sales row', async () => {
@@ -292,5 +297,6 @@ test('when Google refuses one tab, the rest is written, the email names the cell
   assert.equal(sheet['Custom Orders'].filter((r) => r[1] === 'Esme').length, 1, 'the Custom Orders row is found again');
   assert.equal(sheet['Production Batches'].filter((r) => r[3] === 'CEA-01').length, 1, 'and the batch');
   assert.equal(sheet.Sales.filter((r) => r[0] === 'S018').length, 1, 'and the Sales row');
+  assert.equal(sheet.Expenses.filter((r) => String(r[2]).includes('(CEA-01)')).length, 1, 'and the supplier\'s bill');
   assert.deepEqual(customSynced.p.map((x) => [x.sku, x.workbook_ref, x.batch_added]), [['CEA-01', 'CO002', true]]);
 });

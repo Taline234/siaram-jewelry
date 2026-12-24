@@ -716,7 +716,7 @@ async function renderCustom(panel, session, _profile, notice = '') {
             ${field('final_payment', `Rest paid now ($, ${money(c.still_to_pay)} to pay)`, `type="number" min="0" step="0.01" value="${Number(c.still_to_pay)}"`)}
             <label class="field"><span>How was it paid?</span><select name="final_payment_method">${opts(CUSTOM_PAY, c.payment_method)}</select></label>
             ${field('supplier', 'Supplier (optional)', 'maxlength="80" placeholder="e.g. Raffos"')}
-            ${field('supplier_cost', 'Supplier cost of the piece ($, optional: adds its batch to your workbook)', 'type="number" min="0" step="0.01"')}
+            ${field('supplier_cost', 'Supplier cost of the piece ($, optional: adds its batch and Gold bill to your workbook)', 'type="number" min="0" step="0.01"')}
           </div>
           <p class="form-msg form-error" role="alert"></p>
           <button type="submit" class="btn btn-primary">Confirm Delivery</button>
