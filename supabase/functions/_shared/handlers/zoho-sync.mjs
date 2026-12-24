@@ -112,12 +112,20 @@ async function ensureContact(order, contacts) {
 }
 
 // ---- invoices and payments
-async function createInvoice(order, customerId, ids) {
-  const missing = order.items.find((i) => !ids[i.slug]);
+// A catalogue piece is invoiced as its Zoho item (which takes it out of Zoho's stock). A custom one-off piece is not a
+// catalogue item: its sale goes to Zoho Books with a written line (as the workbook import does), so stock is left alone.
+const appFor = (order, ids) => (order.items.every((i) => ids[i.slug]) ? 'inventory' : 'books');
+
+async function createInvoice(order, customerId, ids, catalogue) {
+  const app = appFor(order, ids);
+  const missing = order.items.find((i) => catalogue.has(i.slug) && !ids[i.slug]);
   if (missing) throw new ZohoError(`${missing.name} has no SKU, so it is not in Zoho.`);
   const body = {
     customer_id: customerId, invoice_number: order.reference, reference_number: order.channel, date: order.sale_date,
-    line_items: order.items.map((i) => ({ item_id: ids[i.slug], rate: money(i.unit_price), quantity: i.quantity, description: describe(i) })),
+    line_items: order.items.map((i) => (ids[i.slug]
+      ? { item_id: ids[i.slug], rate: money(i.unit_price), quantity: i.quantity, description: describe(i) }
+      : { name: String(i.name).slice(0, 100), rate: money(i.unit_price), quantity: i.quantity,
+          description: [i.sku, describe(i)].filter(Boolean).join(', ') })),
     notes: order.channel === 'Website' ? 'Website order.' : `Sale recorded on the website (${order.channel}).`,
   };
   const off = Number(order.discount_amount) || 0;
@@ -129,20 +137,21 @@ async function createInvoice(order, customerId, ids) {
   }
   let invoice;
   try {
-    invoice = (await zoho('POST', 'invoices', { body, query: { ignore_auto_number_generation: 'true' } })).invoice;
+    invoice = (await zoho('POST', 'invoices', { app, body, query: { ignore_auto_number_generation: 'true' } })).invoice;
   } catch (err) {
     // Already created by an earlier run whose answer was lost: use that one.
-    invoice = (await zoho('GET', 'invoices', { query: { invoice_number: order.reference } })).invoices
+    invoice = (await zoho('GET', 'invoices', { app, query: { invoice_number: order.reference } })).invoices
       ?.find((i) => i.invoice_number === order.reference);
     if (!invoice) throw err;
   }
-  await zoho('POST', `invoices/${invoice.invoice_id}/status/sent`).catch(() => {});
+  await zoho('POST', `invoices/${invoice.invoice_id}/status/sent`, { app }).catch(() => {});
   return String(invoice.invoice_id);
 }
 
-async function recordPayment(order, customerId, invoiceId) {
+async function recordPayment(order, customerId, invoiceId, app) {
   const website = order.channel === 'Website';
   const payment = (await zoho('POST', 'customerpayments', {
+    app,
     body: {
       customer_id: customerId, payment_mode: PAYMENT[order.payment_method] || 'Cash', amount: money(order.total),
       date: website ? today() : order.sale_date, reference_number: order.reference,
@@ -153,15 +162,16 @@ async function recordPayment(order, customerId, invoiceId) {
   return String(payment.payment_id);
 }
 
-async function cancel(order) {
-  if (order.payment_id) await zoho('DELETE', `customerpayments/${order.payment_id}`).catch(() => {});
-  await zoho('POST', `invoices/${order.invoice_id}/status/void`);
+async function cancel(order, app) {
+  if (order.payment_id) await zoho('DELETE', `customerpayments/${order.payment_id}`, { app }).catch(() => {});
+  await zoho('POST', `invoices/${order.invoice_id}/status/void`, { app });
 }
 
 export async function syncZoho(work) {
   const result = { items: 0, invoices: 0, payments: 0, voided: 0, stock_changes: 0, price_changes: 0, errors: [] };
   const known = work.products.filter((p) => p.item_id).length;
   const ids = await ensureItems(work.products);
+  const catalogue = new Set(work.products.map((p) => p.slug));
   result.items = Object.keys(ids).length - known;
 
   const toInvoice = work.orders.filter((o) => o.status !== 'cancelled' && !o.invoice_id);
@@ -178,20 +188,20 @@ export async function syncZoho(work) {
   for (const order of work.orders) {
     try {
       if (order.status === 'cancelled') {
-        if (order.invoice_id) { await cancel(order); result.voided += 1; }
+        if (order.invoice_id) { await cancel(order, appFor(order, ids)); result.voided += 1; }
         await rpc('zoho_save_order', { p_order_id: order.id, p_invoice_id: null, p_payment_id: null, p_voided: true, p_error: '' });
         continue;
       }
       const customerId = await ensureContact(order, work.contacts);
       let invoiceId = order.invoice_id;
       if (!invoiceId) {
-        invoiceId = await createInvoice(order, customerId, ids);
+        invoiceId = await createInvoice(order, customerId, ids, catalogue);
         await rpc('zoho_save_order', { p_order_id: order.id, p_invoice_id: invoiceId, p_payment_id: null, p_voided: null, p_error: '' });
         result.invoices += 1;
       }
       const paid = order.channel !== 'Website' || order.status === 'delivered';
       if (paid && !order.payment_id && Number(order.total) > 0) {
-        const paymentId = await recordPayment(order, customerId, invoiceId);
+        const paymentId = await recordPayment(order, customerId, invoiceId, appFor(order, ids));
         await rpc('zoho_save_order', { p_order_id: order.id, p_invoice_id: invoiceId, p_payment_id: paymentId, p_voided: null, p_error: '' });
         result.payments += 1;
       }
