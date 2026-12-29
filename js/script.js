@@ -196,11 +196,48 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // FAQ accordion
+  const setOpen = (item, open) => {
+    item.classList.toggle('open', open);
+    item.querySelector('.faq-question')?.setAttribute('aria-expanded', String(open));
+  };
   document.querySelectorAll('.faq-question').forEach((btn) => {
     btn.addEventListener('click', () => {
-      btn.closest('.faq-item').classList.toggle('open');
+      const item = btn.closest('.faq-item');
+      setOpen(item, !item.classList.contains('open'));
     });
   });
+  // A link to one question (faq.html#ring-resizing) opens it.
+  const openFromHash = () => {
+    const item = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (item?.classList.contains('faq-item')) setOpen(item, true);
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+
+  // FAQ search: shows only the questions whose question or answer contains every word typed.
+  const faqSearch = document.querySelector('.faq-search input');
+  if (faqSearch) {
+    const items = [...document.querySelectorAll('.faq-item')];
+    const categories = [...document.querySelectorAll('.faq-category')];
+    const count = document.querySelector('.faq-count');
+    const empty = document.querySelector('.faq-empty');
+    const textOf = new Map(items.map((i) => [i, i.textContent.toLowerCase().replace(/\s+/g, ' ')]));
+    faqSearch.addEventListener('input', () => {
+      const words = faqSearch.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      items.forEach((item) => {
+        const match = words.every((w) => textOf.get(item).includes(w));
+        item.hidden = !match;
+        if (match) shown += 1;
+      });
+      categories.forEach((c) => {
+        c.hidden = !c.querySelector('.faq-item:not([hidden])');
+        c.classList.add('visible');
+      });
+      empty.hidden = shown > 0;
+      count.textContent = words.length ? `${shown} ${shown === 1 ? 'answer' : 'answers'} found` : '';
+    });
+  }
 
   // Set active nav link
   // Addresses can be short (/shop) or long (/shop.html); only the top-level menu items are underlined.
