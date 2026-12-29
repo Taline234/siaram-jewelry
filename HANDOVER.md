@@ -40,6 +40,10 @@ on it and say "read HANDOVER.md first".
 ## Regenerating pages
 - Product pages, shop/home grids, sitemap entries and the product seed in `supabase/schema.sql`:
   edit the catalogue data in `tools/build_products.py`, then run `python3 tools/build_products.py`.
+- FAQ page: edit `tools/faq_content.py` (questions, answers, comparison tables), then run `python3 tools/build_faq.py`.
+  It rebuilds the questions, category links, search and the FAQPage structured data inside faq.html; the header,
+  footer and help band are left alone. General education there follows the owner's Expert Cheat Sheet; anything
+  about Siaram itself must match the policy pages.
 - Policy pages: edit `tools/policies-source.md` (or the replacements in `tools/build_policies.py`),
   then run `python3 tools/build_policies.py tools/policies-source.md`.
 - Rebuild order when several change: `build_products.py`, `build_guides.py`, `build_policies.py tools/policies-source.md`,
