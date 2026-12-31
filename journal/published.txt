@@ -2,3 +2,4 @@ journal/the-story-of-siaram.md
 journal/the-art-of-gifting.md
 journal/the-arrow.md
 journal/18k-gold-explained.md
+journal/from-imagination-to-creation.md
